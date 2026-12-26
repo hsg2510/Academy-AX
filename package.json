@@ -1,0 +1,38 @@
+{
+    "name": "academy-ax",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "packageManager": "pnpm@10.33.0",
+    "scripts": {
+        "setup:ade": "sh scripts/setup-ade.sh",
+        "ade": "node .ade/tools/source/apps/cli/dist/index.js",
+        "qa:check": "pnpm ade qa check",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint . --max-warnings=0",
+        "lint:fix": "eslint . --fix",
+        "format": "prettier --write . --ignore-unknown",
+        "format:check": "prettier --check . --ignore-unknown",
+        "check": "pnpm typecheck && pnpm lint && pnpm format:check",
+        "test": "vitest run",
+        "e2e": "playwright test"
+    },
+    "devDependencies": {
+        "@eslint/config-helpers": "^0.7.0",
+        "@types/node": "22.20.8",
+        "eslint": "^9.39.4",
+        "eslint-config-prettier": "^10.1.8",
+        "eslint-plugin-unicorn": "^64.0.0",
+        "eslint-plugin-vue": "^10.9.1",
+        "prettier": "^3.8.1",
+        "typescript": "^5.9.2",
+        "typescript-eslint": "^8.0.0",
+        "vue-eslint-parser": "^10.4.0",
+        "vitest": "4.1.12",
+        "@playwright/test": "1.66.1",
+        "tsx": "^4.21.0"
+    },
+    "engines": {
+        "node": ">=24.22.1"
+    }
+}

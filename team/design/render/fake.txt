@@ -1,0 +1,49 @@
+const { readFileSync } = require("fs");
+let sequence = 0;
+const page = {id:"0:1",children:[]};
+const nodes = new Map();
+function create(type) {
+    const n = {
+        id:'1:'+(++sequence),type,x:0,y:0,visible:true,locked:false,opacity:1,rotation:0,
+        strokes:[],effects:[],children:[],letterSpacing:{value:0},parent:page,
+        resize(w,h){ this.width=w;this.height=h; },
+        appendChild(c){page.children=page.children.filter(x=>x!==c);this.children.push(c);c.parent=this;}
+    };
+    page.children.push(n);
+    nodes.set(n.id,n);
+    return n;
+}
+function layout(n) {
+    if(n.type==='TEXT'){ n.height=n.lineHeight.value;return; }
+    const horiz=n.layoutMode==='HORIZONTAL';
+    let cursor=n.paddingLeft;
+    let bottom=0;
+    for(const child of n.children) {
+        layout(child);
+        child.x=horiz?cursor:n.paddingLeft;
+        child.y=horiz?n.paddingTop:cursor;
+        bottom=Math.max(bottom,child.y+child.height);
+        cursor+=(horiz?child.width:child.height)+n.itemSpacing;
+    }
+    n.height=bottom+n.paddingBottom;
+}
+const figma={
+    currentPage:page,
+    async listAvailableFontsAsync(){return ["Regular","Bold"].map(style=>({fontName:{family:"Noto Sans KR",style}}));},
+    async loadFontAsync(){},
+    async getNodeByIdAsync(id){return nodes.get(id);},
+    createFrame(){return create('FRAME');},
+    createText(){return create('TEXT');},
+};
+const run=async ()=>{
+    const results=[];
+    for(const src of JSON.parse(readFileSync(0,'utf8'))){
+        try {
+            const fn = new (Object.getPrototypeOf(async()=>{}).constructor)('figma',src);
+            results.push(await fn(figma));
+            page.children.forEach(layout);
+        }catch(err){results.push({error:err.message,count:page.children.length});}
+    }
+    console.log(JSON.stringify(results));
+};
+run();

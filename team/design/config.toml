@@ -1,0 +1,10 @@
+mcp_oauth_credentials_store = "file"
+[features]
+apps = false
+shell_tool = false
+unified_exec = false
+[mcp_servers.figma]
+url = "https://mcp.figma.com/mcp"
+startup_timeout_sec = 35
+tool_timeout_sec = 90
+enabled_tools = ["whoami", "create_session", "create_new_file", "use_figma", "get_screenshot"]

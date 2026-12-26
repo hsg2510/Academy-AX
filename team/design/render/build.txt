@@ -1,0 +1,41 @@
+let root;
+const createdNodeIds = [];
+const build = (item,parent,width) => {
+    if (item.axButton) {
+        const instance=attachButton(item.axButton,parent,width);
+        createdNodeIds.push(instance.id);
+        return;
+    }
+    const text = !!item.text;
+    const n = text ? figma.createText() : figma.createFrame();
+    createdNodeIds.push(n.id);
+    if (!parent) root = n;
+    if (parent) parent.appendChild(n);
+    if (text) {
+        n.fontName = item.bold ? bold : regular;
+        n.fontSize = item.size;
+        n.lineHeight = {unit:'PIXELS',value:Math.ceil(item.size*1.46)};
+        n.textAlignHorizontal = item.align.toUpperCase();
+        n.characters = item.text;
+        n.name = item.text.slice(0,48);
+        n.fills = paint(item.color);
+        n.resize(width,n.height);
+        n.textAutoResize = 'HEIGHT';
+    } else {
+        const row = item.dir === 'row';
+        n.name = parent ? item.name : tag+' · '+item.name;
+        n.fills = paint(item.bg);
+        n.cornerRadius = item.radius;
+        n.clipsContent = false;
+        n.layoutMode = row ? 'HORIZONTAL' : 'VERTICAL';
+        n.resize(width,40);
+        n.primaryAxisSizingMode = row ? 'FIXED' : 'AUTO';
+        n.counterAxisSizingMode = row ? 'AUTO' : 'FIXED';
+        n.paddingLeft = n.paddingRight = n.paddingTop = n.paddingBottom = item.pad;
+        n.itemSpacing = item.gap;
+        const count = row ? item.children.length : 1;
+        const inner = (width - 2*item.pad - (count-1)*item.gap)/count;
+        for (const child of item.children) build(child,n,inner);
+    }
+    if (parent) n.layoutSizingHorizontal = 'FILL';
+};

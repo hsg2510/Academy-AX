@@ -1,0 +1,13 @@
+# pnpm manages the formatting of these files.
+pnpm-lock.yaml
+pnpm-workspace.yaml
+
+
+.ade/
+test-results/
+playwright-report/
+coverage/
+dist/
+
+# Written by `ade qa`, also into projects with other formatting rules.
+docs/qa/

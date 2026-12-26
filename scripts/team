@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+exec "$HOME/.local/share/academy-ax/hermes/.venv/bin/python" -B -m team "$@"

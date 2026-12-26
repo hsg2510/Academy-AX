@@ -1,0 +1,9 @@
+const fonts = (await figma.listAvailableFontsAsync()).map(f=>f.fontName);
+let regular, bold;
+for (const family of ['Noto Sans KR','Pretendard','Noto Sans CJK KR','Nanum Gothic','Inter']) {
+    regular = fonts.find(f=>f.family === family && f.style === 'Regular');
+    bold = fonts.find(f=>f.family === family && f.style === 'Bold');
+    if (regular && bold) break;
+}
+if (!regular || !bold) throw Error('AX_FONT');
+await Promise.all([figma.loadFontAsync(regular),figma.loadFontAsync(bold)]);

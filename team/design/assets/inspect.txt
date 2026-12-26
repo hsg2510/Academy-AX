@@ -1,0 +1,30 @@
+const inspectScreen=async id=>{
+    const nodes=[],bindings=[],instances=[];
+    const snap=snapshot(await figma.getNodeByIdAsync(id),(n,i,p)=>{
+        const bound=p?.boundVariables?.color?.id;
+        if(p&&!bound) throw Error('AX_NOT_BOUND');
+        bindings.push(bound||null);
+        if(n.type==='INSTANCE')nodes.push([n,i]);
+        else if(n.reactions?.length)throw Error('AX_SIDE_EFFECT');
+    });
+    for(const [n,i] of nodes){
+        const main=await n.getMainComponentAsync();
+        if(!main)throw Error("AX_DETACHED");
+        let dest=null;
+        const reactions=n.reactions;
+        if(reactions.length){
+            const r=reactions[0];
+            const a=r.actions?.[0];
+            if(reactions.length!==1 || r.trigger?.type!=='ON_CLICK'||r.actions?.length!==1||
+               a?.type!=='NODE'||a.navigation!=='NAVIGATE'||!a.destinationId)throw Error('AX_REACTION');
+            dest=a.destinationId;
+        }
+        instances.push([i,main.id,dest]);
+    }
+    return {...snap,bindings,instances};
+};
+const readFlow=async ids=>{
+    const screens=[];
+    for(const id of ids)screens.push(await inspectScreen(id));
+    return {screens};
+};

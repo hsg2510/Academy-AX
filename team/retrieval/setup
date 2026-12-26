@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+umask 077
+tools="$HOME/.local/share/academy-ax/search-tools"
+model="$tools/models/Xenova/multilingual-e5-small"
+mkdir -p "$model/onnx"
+cd "$tools"
+export PATH="$HOME/.local/share/fnm/node-versions/v24.22.1/installation/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export ONNXRUNTIME_NODE_INSTALL=skip
+npm install --no-audit --no-fund --save-exact @tobilu/qmd@2.9.0 @huggingface/transformers@3.8.1
+base='https://huggingface.co/Xenova/multilingual-e5-small/resolve/761b726dd34fb83930e26aab4e9ac3899aa1fa78'
+for f in config.json tokenizer.json tokenizer_config.json onnx/model_quantized.onnx; do
+    if ! test -s "$model/$f"; then
+        curl --retry 3 -fsSL "$base/$f" -o "$model/$f.part"
+        mv "$model/$f.part" "$model/$f"
+    fi
+done
+cd "$model"
+echo "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193  onnx/model_quantized.onnx" | shasum -a 256 --check

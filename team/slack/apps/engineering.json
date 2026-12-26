@@ -1,0 +1,17 @@
+{
+    "display_information": {
+        "name": "AX Engineering",
+        "description": "Academy-AX Engineering 담당 봇입니다. 프로젝트 대화의 원래 스레드에서 검토안을 전달합니다."
+    },
+    "features": {
+        "bot_user": {
+            "display_name": "AX Engineering",
+            "always_online": false
+        }
+    },
+    "oauth_config": {
+        "scopes": {
+            "bot": ["channels:read", "chat:write"]
+        }
+    }
+}

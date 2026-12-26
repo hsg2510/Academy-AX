@@ -1,0 +1,102 @@
+const page=figma.currentPage;
+const title="AX UX · Foundations / 01";
+const variables=figma.variables;
+const rgb=hex=>Object.fromEntries(["r","g","b"].map((n,i)=>[n,parseInt(hex.slice(1+2*i,3+2*i),16)/255]));
+const colors={}, components={}, createdNodeIds=[];
+let sheet;
+if (source) {
+    for (const [name,key] of Object.entries(source.colors)) {
+        const v=await variables.importVariableByKeyAsync(key);
+        if (!v.remote || v.key!==key || v.resolvedType!=="COLOR") throw Error("AX_TOKEN");
+        const values=Object.values(v.valuesByMode);
+        const expected=rgb(palette[name]);
+        if(!values.length||values.some(color=>color?.a!==1||!["r","g","b"].every(k=>Math.abs(color[k]-expected[k])<0.001))) throw Error("AX_PALETTE");
+        colors[name]=v.id;
+    }
+    for (const [name,key] of Object.entries(source.components)) {
+        const c=await figma.importComponentByKeyAsync(key);
+        if (!c.remote || c.key!==key || c.type!=="COMPONENT") throw Error("AX_COMPONENT");
+        const label=c.children[0];
+        const primary=name==="primary";
+        if(c.children.length!==1||label?.type!=="TEXT"||label.fontSize!==16||label.fontName?.style!=="Bold"||
+           label.textAlignHorizontal!=="CENTER"||c.layoutMode!=="VERTICAL"||c.itemSpacing!==0||
+           c.cornerRadius!==12||c.clipsContent||[c.paddingLeft,c.paddingRight,c.paddingTop,c.paddingBottom].some(v=>v!==14)||
+           c.fills?.[0]?.boundVariables?.color?.id!==colors[primary?"accent":"tint"]||
+           label.fills?.[0]?.boundVariables?.color?.id!==colors[primary?"surface":"accent"]||
+           c.reactions?.length||label.reactions?.length)throw Error("AX_INCOMPATIBLE_BUTTON");
+        components[name]=c.id;
+    }
+    return {colors,components};
+}
+const kits=page.children.filter(n=>n.name===title);
+const sets=(await variables.getLocalVariableCollectionsAsync()).filter(c=>c.name===title);
+if(kits.length || sets.length) {
+    if(kits.length!==1||sets.length!==1) throw Error("AX_LIBRARY_INCOMPLETE");
+    sheet=kits[0];
+    for(const id of sets[0].variableIds){
+        const v=await variables.getVariableByIdAsync(id);
+        if(v && v.name.startsWith("Color/")) colors[v.name.slice(6)]=v.id;
+    }
+    for(const n of sheet.children){
+        if(n.type==="COMPONENT" && n.name.startsWith("Button/")) components[n.name.slice(7)]=n.id;
+    }
+    return {sheet:sheet.id,colors,components};
+}
+const names=(await figma.listAvailableFontsAsync()).map(f=>f.fontName);
+let bold;
+for(const family of ["Noto Sans KR","Pretendard","Noto Sans CJK KR","Nanum Gothic","Inter"]){
+    bold=names.find(f=>f.family===family&&f.style==="Bold");
+    if(bold)break;
+}
+if(!bold)throw Error("AX_FONT");
+await figma.loadFontAsync(bold);
+const x=page.children.reduce((v,n)=>Math.max(v,n.x+n.width+96),0);
+const collection=variables.createVariableCollection(title);
+const paints={};
+for(const [name,hex] of Object.entries(palette)){
+    const v=variables.createVariable("Color/"+name,collection,"COLOR");
+    const color=rgb(hex);
+    v.setValueForMode(collection.defaultModeId,{...color,a:1});
+    colors[name]=v.id;
+    paints[name]=[variables.setBoundVariableForPaint({type:"SOLID",color},"color",v)];
+}
+function place(n,parent,name,x,y,w,h,fill){
+    createdNodeIds.push(n.id);
+    if(parent)parent.appendChild(n);
+    n.name=name;n.resize(w,h);n.x=x;n.y=y;
+    n.fills=paints[fill];
+    return n;
+}
+function text(parent,str,x,y,w,size,fill){
+    const t=place(figma.createText(),parent,str,x,y,w,24,fill);
+    t.fontName=bold;t.fontSize=size;t.lineHeight={unit:"PIXELS",value:Math.ceil(size*1.46)};
+    t.characters=str;t.textAutoResize="HEIGHT";
+    return t;
+}
+sheet=place(figma.createFrame(),null,title,x,0,616,528,"surface");
+sheet.cornerRadius=24;
+text(sheet,"ACADEMY  /  AX     +     DESIGN SYSTEM",32,28,552,14,"accent");
+text(sheet,"기본 색상과 버튼",32,58,552,30,"ink");
+text(sheet,"01     COLOR",32,134,552,14,"muted");
+let i=0;
+for(const [name,hex] of Object.entries(palette)){
+    const px=32+140*(i%4), py=170+94*Math.floor(i/4);
+    const swatch=place(figma.createFrame(),sheet,"Swatch/"+name,px,py,128,48,name);
+    swatch.cornerRadius=10;
+    if(name==="surface")swatch.strokes=paints.canvas;
+    text(sheet,name,px,py+52,128,14,"ink");
+    i++;
+}
+text(sheet,"02     ACTIONS",32,380,552,14,"muted");
+let left=32;
+for(const name of ["primary","secondary"]){
+    const primary=name==="primary";
+    const c=place(figma.createComponent(),sheet,"Button/"+name,left,422,266,52,primary?"accent":"tint");
+    c.layoutMode="VERTICAL";c.resize(266,52);c.primaryAxisSizingMode="AUTO";c.counterAxisSizingMode="FIXED";
+    c.cornerRadius=12;c.clipsContent=false;c.itemSpacing=0;
+    c.paddingTop=c.paddingBottom=c.paddingLeft=c.paddingRight=14;
+    const t=text(c,primary?"계속하기":"이전으로",0,0,238,16,primary?"surface":"accent");
+    t.name="Label";t.textAlignHorizontal="CENTER";t.layoutSizingHorizontal="FILL";
+    components[name]=c.id;left+=282;
+}
+return {sheet:sheet.id,colors,components,createdNodeIds};

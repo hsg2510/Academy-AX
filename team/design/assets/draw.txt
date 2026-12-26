@@ -1,0 +1,52 @@
+if(previous){
+    const latest=previous.screens?await readFlow(previous.screens.map(s=>s.node)):snapshot(await figma.getNodeByIdAsync(previous.node));
+    if(JSON.stringify(latest)!==JSON.stringify(previous)) throw Error("AX_CONFLICT");
+}
+const paints={},masters={},pending=[],roots=[];
+for(const [hex,id] of Object.entries(tokens)){
+    const v=await figma.variables.getVariableByIdAsync(id);
+    if(!v||v.resolvedType!=='COLOR')throw Error('AX_TOKEN');
+    const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+    paints[hex]=[figma.variables.setBoundVariableForPaint({type:'SOLID',color:{r,g,b}},'color',v)];
+}
+for(const [variant,id] of Object.entries(components)){
+    const c=await figma.getNodeByIdAsync(id);
+    if(!c||c.type!=='COMPONENT'||c.children.length!==1||c.children[0]?.type!=='TEXT')throw Error("AX_MASTER");
+    const label=c.children[0];
+    await figma.loadFontAsync(label.fontName);
+    masters[variant]=c;
+}
+const paint=hex=>hex?paints[hex]:[];
+const attachButton=(item,parent,width)=>{
+    const n=masters[item.variant].createInstance();
+    parent.appendChild(n);
+    n.name='Button/'+item.variant;
+    const label=n.children[0];
+    if(!label||label.type!=='TEXT')throw Error('AX_LABEL');
+    label.characters=item.button;
+    n.resize(width,52);
+    n.layoutSizingHorizontal='FILL';
+    if(item.to)pending.push([n,item.to-1]);
+    return n;
+};
+/*BUILD*/
+let cursor=page.children.reduce((v,n)=>Math.max(v,n.x+n.width+96),0);
+try{
+    for(const tree of trees){
+        build(tree,null,tree.width);
+        root.x=cursor;root.y=0;
+        roots.push(root);
+        cursor+=tree.width+96;
+    }
+    for(const [n,number] of pending){
+        const dest=roots[number];
+        if(!dest)throw Error("AX_TARGET");
+        await n.setReactionsAsync([{trigger:{type:"ON_CLICK"},actions:[{
+           type:"NODE",navigation:"NAVIGATE",destinationId:dest.id,transition:null,preserveScrollPosition:false
+        }]}]);
+    }
+    return {ids:roots.map(n=>n.id),createdNodeIds};
+}catch(err){
+    for(const n of new Set([...roots,root]))if(n&&!n.removed)n.remove();
+    throw err;
+}

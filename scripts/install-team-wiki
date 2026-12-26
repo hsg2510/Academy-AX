@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Write the per-user macOS schedule. Never embed secrets in a plist."""
+
+import os
+import plistlib
+from pathlib import Path
+
+os.umask(0o077)
+root = Path.home() / ".local/share/academy-ax"
+python = root / "hermes/.venv/bin/python"
+if not python.is_file():
+    raise SystemExit("팀 Hermes를 먼저 설치하세요.")
+name = "local.academy-ax.wiki"
+path = Path.home() / "Library/LaunchAgents" / (name + ".plist")
+path.parent.mkdir(parents=True, exist_ok=True)
+job = dict(
+    Label=name,
+    RunAtLoad=True,
+    StartInterval=300,
+    WorkingDirectory=str(Path(__file__).resolve().parents[1]),
+    ProgramArguments=[str(python), "-B", "-m", "team", "maintain"],
+    EnvironmentVariables=dict(
+        PATH="/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", LANG="en_US.UTF-8"
+    ),
+    StandardOutPath=str(root / "wiki.log"),
+    StandardErrorPath=str(root / "wiki.err"),
+)
+with path.open("xb") as file:
+    plistlib.dump(job, file)
+print(path)

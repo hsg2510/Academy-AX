@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+umask 077
+cd "$(dirname "$0")"
+root="$HOME/.local/share/academy-ax"
+mkdir -p "$root"
+id="$(mktemp "$root/sandbox-build.XXXXXXXX")"
+trap 'test ! -f "$id" || unlink "$id"' EXIT
+/usr/local/bin/docker --host "unix://$HOME/.docker/run/docker.sock" build --network=none \
+    --iidfile "$id" -t academy-ax-tools:1 - < Dockerfile
+grep -Eq '^sha256:[a-f0-9]{64}$' "$id"
+mv "$id" "$root/sandbox.image"

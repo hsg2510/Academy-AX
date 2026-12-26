@@ -1,0 +1,23 @@
+const page = figma.currentPage;
+const snapshot = (root,observe) => {
+    if (!root || root.type !== 'FRAME' || root.parent?.id !== page.id || !root.name.startsWith('AX UX')) throw Error('AX_CONFLICT');
+    const rows = [];
+    const visit = (n, parent) => {
+        if (!n || rows.length >= 48 || !(['FRAME','TEXT'].includes(n.type)||(observe&&n.type==='INSTANCE')) || n.visible !== true || n.locked || n.opacity !== 1 || n.rotation !== 0 || n.strokes.length || n.effects.length) throw Error('AX_CONFLICT');
+        const paints = n.fills;
+        if (!Array.isArray(paints) || paints.length > 1) throw Error('AX_CONFLICT');
+        const p = paints[0];
+        if (p && (p.type !== 'SOLID' || p.visible === false || p.opacity < 1)) throw Error('AX_CONFLICT');
+        const color = p ? '#' + ['r','g','b'].map(k=>Math.round(p.color[k]*255).toString(16).padStart(2,'0')).join('').toUpperCase() : null;
+        const text = n.type === 'TEXT';
+        const attrs = text
+            ? [n.fontSize,n.fontName.family,n.fontName.style,n.textAlignHorizontal,n.textAutoResize,n.lineHeight.value,n.letterSpacing.value]
+            : [n.layoutMode,n.itemSpacing,n.paddingTop,n.paddingBottom,n.paddingLeft,n.paddingRight,n.cornerRadius,n.clipsContent];
+        const i = rows.length;
+        if(observe)observe(n,i,p);
+        rows.push([n.id,parent,n.type==="INSTANCE"?"FRAME":n.type,n.name,n.x,n.y,n.width,n.height,text ? n.characters : null,color,attrs]);
+        if (!text) for (const child of n.children) visit(child,i);
+    };
+    visit(root,-1);
+    return {node:root.id,page:page.id,width:root.width,height:root.height,rows};
+};
