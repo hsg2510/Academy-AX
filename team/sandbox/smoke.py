@@ -21,6 +21,10 @@ class Live(unittest.TestCase):
         (self.src / "main.py").write_text("print(42)")
         (self.src / "credential.py").write_text("PRIVATE")
         (self.repo / "host-only").write_text("SENTINEL")
+        (self.repo / "team").mkdir()
+        (self.repo / "team/runtime.py").write_text("print(13)\n")
+        (self.repo / "docs/specs").mkdir(parents=True)
+        (self.repo / "docs/specs/sample.md").write_text("Example")
 
     def test_research(self):
         with (
@@ -44,6 +48,8 @@ class Live(unittest.TestCase):
 test "$(id -u)" = 10002
 test ! -e {self.repo}/host-only
 test ! -e src/credential.py
+test ! -e team/runtime.py
+test ! -e docs/specs/sample.md
 test ! -e /var/run/docker.sock
 test -z "${{AX_TEST_SECRET-}}"
 python -c 'import socket,errno; assert socket.socket(socket.AF_INET, socket.SOCK_DGRAM).connect_ex(("192.0.2.1", 80))==errno.ENETUNREACH'
@@ -71,12 +77,28 @@ python src/main.py >/tmp/state"""
             report = box.patch()
             self.assertIn("+print(43)", report)
             self.assertIn("+++ b/src/n.ts", report)
-            subprocess.run(["git", "apply", "--check"], input=report.encode(), cwd=self.repo, check=True)
+            subprocess.run(
+                ["git", "apply", "--check"], input=report.encode(), cwd=self.repo, check=True
+            )
             self.assertEqual((self.src / "main.py").read_text(), "print(42)")
             self.assertFalse((self.src / "n.ts").exists())
             self.assertEqual(box.run("ln -s /etc/passwd src/link.py"), "exit=0\n")
             with self.assertRaises(RuntimeError):
                 box.patch()
+
+    def test_team_copy(self):
+        with Sandbox("engineering", self.repo) as box:
+            self.assertEqual(box.run("cat docs/specs/sample.md"), "exit=0\nExample")
+            self.assertEqual(
+                box.run("echo 'print(14)' >team/runtime.py && python team/runtime.py"),
+                "exit=0\n14\n",
+            )
+            self.assertEqual(box.run("echo test > docs/specs/new.md"), "exit=0\n")
+            report = box.patch()
+            self.assertIn("+++ b/team/runtime.py", report)
+            self.assertNotIn("docs/specs", report)
+        self.assertEqual((self.repo / "team/runtime.py").read_text(), "print(13)\n")
+        self.assertFalse((self.repo / "docs/specs/new.md").exists())
 
     def test_removal(self):
         for command, label in (("sleep 10", "timeout"), ("yes", "output limit")):
@@ -88,3 +110,26 @@ python src/main.py >/tmp/state"""
                     box.run("echo nope")
                 _, found = _docker(["ps", "-a", "--filter", "name=" + name, "-q"])
                 self.assertFalse(found.strip())
+
+
+class ProjectQA(unittest.TestCase):
+    def test_all_criteria(self):
+        """AX-HERMES-07 Compare the host and offline sandbox with every spec in scope."""
+        repo = Path(__file__).resolve().parents[2]
+        host = subprocess.run(
+            ["pnpm", "ade", "qa", "check"], cwd=repo, capture_output=True, check=True, text=True
+        )
+        expected = json.loads(host.stdout.strip().splitlines()[-1])
+        self.assertTrue(expected["ready"])
+        with Sandbox("engineering", repo) as box:
+            self.assertEqual(
+                box.run("test ! -e .git && python3 -B scripts/code-map/build.py --check"),
+                "exit=0\n",
+            )
+            result = box.run("pnpm ade qa check")
+            self.assertTrue(result.startswith("exit=0\n"), result)
+            actual = next(json.loads(line) for line in result.splitlines() if line.startswith("{"))
+            self.assertTrue(actual["ready"])
+            for key in ("specs", "criteria", "tested"):
+                self.assertEqual(actual["counts"][key], expected["counts"][key])
+            self.assertEqual(box.patch(), "")

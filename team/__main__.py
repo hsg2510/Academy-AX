@@ -17,7 +17,8 @@ from .commands import add_parsers, operate
 from .contracts import Message
 from .dispatch import dispatch
 from .journal import Journal
-from .model import Subscription, initialize
+from .model import Subscription
+from .profiles import initialize
 from .research import brave, report
 from .settings import CHANNEL, REPO, ROOT, STATE, TEAM
 from .slack import backfill

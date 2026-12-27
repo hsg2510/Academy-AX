@@ -6,7 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 
-from .model import Hermes, initialize
+from .model import Hermes
+from .profiles import initialize
 
 
 class Local(BaseHTTPRequestHandler):
@@ -55,7 +56,9 @@ if __name__ == "__main__":
         initialize(Path(tmp))
         model = Hermes(
             Path(tmp),
-            dict(AX_KEY="fake", AX_MODEL="sample", AX_URL=f"http://127.0.0.1:{server.server_port}/v1"),
+            dict(
+                AX_KEY="fake", AX_MODEL="sample", AX_URL=f"http://127.0.0.1:{server.server_port}/v1"
+            ),
         )
         if model("secretary", "샘플") != "검증 완료":
             raise ValueError("smoke failed")

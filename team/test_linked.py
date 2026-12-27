@@ -12,11 +12,13 @@ from .brain import Brain
 from .journal import Journal
 from .scope import public_topic
 from .test_team import M
+from .test_hermes import isolated_workflow
 from .work import enqueue, handle
 
 
 class Linked(unittest.TestCase):
     def setUp(self):
+        isolated_workflow(self)
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
         self.j = Journal(Path(d.name), M.team, M.channel)
@@ -66,7 +68,9 @@ class Linked(unittest.TestCase):
         self.assertIn(
             "20만원", public_topic(self.j, replace(self.m, text=M.source + "?thread_ts=" + M.ts))
         )
-        self.assertFalse(public_topic(self.j, replace(self.m, text=self.m.text + " 외부 검색 금지")))
+        self.assertFalse(
+            public_topic(self.j, replace(self.m, text=self.m.text + " 외부 검색 금지"))
+        )
 
     def test_explicit(self):
         m = replace(self.m, text=f"[심층조사] {M.source} 이 기능 기술 오픈소스")
@@ -105,7 +109,7 @@ class Linked(unittest.TestCase):
         model = Mock(side_effect=[json.dumps(dict(action="web")), RuntimeError("summary failed")])
         with patch("team.inquiry.run", return_value="보고서" * 17000):
             result = run(self.b, self.m, "research", model, topic=self.m.text)
-        self.assertIn("보고서" * 17000, result.body)
+        self.assertEqual("보고서" * 17000, result.body)
 
     def test_missing_subject_filter(self):
         """AX-RUN-07 technology names and arbitrary prose are not eligibility rules."""
@@ -122,7 +126,9 @@ class Linked(unittest.TestCase):
             self.assertTrue(route(self.b, replace(self.m, text=q), {})["web"])
 
     def test_long_internal_search(self):
-        self.assertIn("items", json.loads(Context(self.b, self.m, "research").search("검색어 " * 900)))
+        self.assertIn(
+            "items", json.loads(Context(self.b, self.m, "research").search("검색어 " * 900))
+        )
 
     def test_follow_up_link(self):
         self.j.archive(self.m)
@@ -172,7 +178,9 @@ class Linked(unittest.TestCase):
         from .model import Hermes
 
         model = Hermes(self.j.folder, dict(AX_MODEL="test", AX_KEY="test"))
-        with patch("team.model.subprocess.run", return_value=Mock(returncode=0, stdout='"done"')) as run:
+        with patch(
+            "team.model.subprocess.run", return_value=Mock(returncode=0, stdout='"done"')
+        ) as run:
             with writing():
                 model("research", "검토")
             self.assertGreater(float(run.call_args.kwargs["env"]["AX_TIMEOUT"]), 150)
@@ -207,7 +215,9 @@ class Writing(unittest.TestCase):
             patch("team.inquiry.query_web", side_effect=search),
         ):
             with budget(720):
-                answer = run("test", "", Hermes(Path("/test"), dict(AX_MODEL="test", AX_KEY="test")))
+                answer = run(
+                    "test", "", Hermes(Path("/test"), dict(AX_MODEL="test", AX_KEY="test"))
+                )
                 self.assertIn("final draft", answer)
                 self.assertEqual(remaining(720), 310)
         self.assertEqual(remaining(5000), 5000)
@@ -217,9 +227,11 @@ class Writing(unittest.TestCase):
         from .model import Hermes
 
         model = Hermes(Path("/test"), dict(AX_MODEL="test", AX_KEY="test"))
-        with patch("team.model.subprocess.run", return_value=Mock(returncode=0, stdout='"ok"')) as call:
+        with patch(
+            "team.model.subprocess.run", return_value=Mock(returncode=0, stdout='"ok"')
+        ) as call:
             model("product", "test")
-            model.invoke("research", "action", True)
+            model("research", "action")
             self.assertEqual(
                 [float(c.kwargs["env"]["AX_TIMEOUT"]) for c in call.call_args_list], [115, 115]
             )

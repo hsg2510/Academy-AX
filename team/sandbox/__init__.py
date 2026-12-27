@@ -29,10 +29,24 @@ for name,text in json.load(sys.stdin).items():
     path=repo/name
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(text)
+    if path.suffix in {".json", ".md", ".yaml", ".txt"}:
+        path.chmod(0o444)
+deps=Path("/opt/ax")
+if (repo/"package.json").exists() and deps.exists():
+    for filename in ("package.json", "pnpm-lock.yaml"):
+        if (repo/filename).read_bytes() != (deps/filename).read_bytes():
+            raise RuntimeError("rebuild the project image")
+    modules=repo/"node_modules"
+    modules.mkdir()
+    for dep in (deps/"node_modules").iterdir():
+        (modules/dep.name).symlink_to(dep)
+    ade=repo/".ade/tools"
+    ade.mkdir(parents=True)
+    (ade/"source").symlink_to("/opt/ade")
 """
 REPORT = (
     inspect.getsource(source)
-    + "\nimport json\nprint(json.dumps(snapshot(Path.cwd(),True),ensure_ascii=False))"
+    + "\nimport json\nprint(json.dumps(snapshot(Path.cwd(),True,engineering=True),ensure_ascii=False))"
 )
 
 
@@ -124,7 +138,9 @@ class Sandbox:
             raise RuntimeError("sandbox active")
         try:
             image = IMAGE.read_text().strip()
-            self.before = source.snapshot(self.repo)
+            engineering = self.role == "engineering"
+            files = source.snapshot(self.repo, engineering=engineering, support=engineering)
+            self.before = {k: v for k, v in files.items() if source.allowed(k, engineering)}
         except OSError as error:
             raise RuntimeError("sandbox setup required") from error
         if not re.fullmatch("sha256:[a-f0-9]{64}", image):
@@ -134,7 +150,7 @@ class Sandbox:
             _docker(options(self.name, self.role, image))
             _docker(
                 ["exec", "-i", "--user", OWNER, self.name, "python", "-I", "-B", "-c", SEED],
-                payload=json.dumps(self.before, ensure_ascii=False).encode(),
+                payload=json.dumps(files, ensure_ascii=False).encode(),
             )
         except BaseException:
             self.close()
@@ -165,7 +181,7 @@ class Sandbox:
         if self.role != "engineering":
             return ""
         _, text = self._exec(["python", "-I", "-B", "-c", REPORT], limit=2 * source.TOTAL + 131072)
-        return source.changes(self.before, json.loads(text))
+        return source.changes(self.before, json.loads(text), engineering=True)
 
     def close(self):
         if self.name:

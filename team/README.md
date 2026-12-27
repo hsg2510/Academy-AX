@@ -30,6 +30,22 @@ Slack에서 아래처럼 실제 봇을 멘션한다. 짧은 문의는 바로 답
 - 요청한 HTML·PDF·Markdown, 3,400자 초과 업무의 기본 Markdown 및 변경안은 채널 데이터의 `outputs/<검토 ID>/`에 보관한다. `파일 없이`를 명시하면 첨부하지 않는다. Slack 쓰기 권한은 비서만 추가로 보유한다. 파일 내용과 해시를 확인해 원 스레드로만 전송한다. 업로드 응답이 불명확하면 중복 전송을 막고 수동 확인 상태를 남긴다.
 - `./scripts/team status`의 jobs, deliveries, recent_runs에서 대기열, 전송 상태와 역할별 도구 이름, 오류 종류를 확인한다. claimed는 발송 확정 전, local은 로컬 보존, posted는 답변 요청 성공, upload_uncertain과 post_uncertain은 원래 스레드에서 확인할 건이다. render_failed는 파일 생성 보류다. 상태와 별도로 각 역할의 error를 확인한다. 백업에는 검토 기록과 완성 파일이 포함된다. Docker 이미지와 인증은 재설정해야 한다.
 
+## 팀 Hermes 설정과 검증
+
+[실행 명세](../docs/specs/hermes-runtime.md)에서 역할 분리, 도구 제한, 실패 처리와 복원 기준을 확인할 수 있다.
+
+- [역할별 설명과 공통 정책](roles/)은 각 역할의 SOUL.md가 된다. [설정](roles/config.yaml)과 [업무 절차](skills/ax-work/SKILL.md)도 이 저장소에서 수정한다. 팀 명령이 시작할 때 `state/roles/<역할>/.hermes`의 관리 파일을 갱신한다. 같은 내용은 다시 쓰지 않는다. 직접 고친 배포본은 다음 실행에서 덮어쓴다. 수정 후 실행 중인 업무가 끝났는지 확인하고 팀 리스너를 재시작한다.
+- 여러 단계의 일반 업무마다 임시 팀 홈에서 Hermes가 대화 한 건을 열고 AX 도구 7개의 실행과 결과 전달을 잇는다. 단순 답변, 배정과 최종 검토는 도구를 열지 않는다. 도구 목록이 다르면 실행을 중단한다. Hermes의 도구 타임아웃 3,700초는 장시간 조사와 충돌하지 않도록 둔 상한이다. 실제 호출에는 위의 더 짧은 AX 시간 제한이 적용된다.
+- 모델과 도구의 요청은 전용 소켓에서 JSON으로 전달한다. AX가 호출 전 권한과 횟수를 검사한다. 일반 업무의 Hermes 자식 프로세스에는 Slack, Figma, 구독 인증을 전달하지 않는다. 구독 CLI는 기존 Codex 로그인 또는 허가된 Claude 사용자 계정을 사용한다. 팀과 개인 프로세스는 같은 macOS 사용자 권한으로 실행된다.
+- Slack 봇별 발송과 검토·승인 이력은 팀 저널에서 관리한다. 발송 여부가 불명확할 때 자동 재시도하지 않는다. 정기 작업은 기존 LaunchAgent 한 곳에서만 실행한다. 개인 Hermes Gateway와 별개로 운영한다.
+
+다음 검사는 실제 Hermes와 Docker가 설치된 Mac에서 진행한다. 임시 저널과 고정 모델 응답으로 도구 호출, 코드 수정, 패치 적용 가능 여부와 중복 발송 방지를 검사한다. Slack으로 전송하지 않는다.
+
+```sh
+python3 -B -m team.smoke
+python3 -B -m unittest team.hermes_smoke team.sandbox.smoke
+```
+
 ## Slack에서 바로 쓰기
 
 [6단계 설계와 조사](../docs/architecture/team-workflow.md) · [동작 명세](../docs/specs/team-workflow.md) · [누적 위키](wiki/README.md) · [공개 조사](inquiry/README.md)

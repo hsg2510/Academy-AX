@@ -1,55 +1,96 @@
 import json
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
+from .brain import Brain
 from .contracts import Message
-from .model import Hermes, initialize
-from .worker import process, reply
+from .dispatch import dispatch
+from .journal import Journal
+from .model import Hermes
+from .profiles import initialize
+from .worker import ROLES
 
 M = Message("T123", "C123", "1234567890.000001", "1234567890.000001", "U123", "출결 화면 검토")
 
 
-class Routing(unittest.TestCase):
+def quick(*roles):
+    return json.dumps({"roles": roles, "job": False, "web": False})
+
+
+class Listener(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.j = Journal(self.root, M.team, M.channel)
+        self.b = Brain(self.j, Mock())
+        self.post = Mock()
+
+
+class Routing(Listener):
     def test_roles(self):
-        for role in ["product", "ux", "engineering", "research", "secretary"]:
-            model = Mock(side_effect=[json.dumps([role]), "검토 결과"])
-            result = reply(M, "근거 #1", model)
-            self.assertIn(M.source, result)
-            self.assertIn("검토 결과", result)
-            self.assertEqual(model.call_args.args[0], role)
-            self.assertIn("근거 #1", model.call_args.args[1])
+        (self.j.export() / "project.md").write_text("근거 #1")
+        for index, role in enumerate(ROLES):
+            m = replace(M, ts=f"123456789{index}.000001")
+            self.j.receive(m)
+            self.b.model.side_effect = [quick(role), "검토 결과"]
+            dispatch(self.b, m, {}, self.post)
+            sent_role, message, body = self.post.call_args.args
+            self.assertEqual((sent_role, message), (role, m))
+            self.assertIn(m.source, body)
+            self.assertIn("검토 결과", body)
+            self.assertEqual(self.b.model.call_args.args[0], role)
+            self.assertIn("근거 #1", self.b.model.call_args.args[1])
+        self.assertEqual(self.post.call_count, len(ROLES))
 
     def test_silence(self):
-        self.assertEqual(reply(M, "", Mock(return_value="[]")), "")
-        for data in ['["shell"]', '"ux"', "bad"]:
+        self.j.receive(M)
+        self.b.model.return_value = quick()
+        dispatch(self.b, M, {}, self.post)
+        invalid = [
+            quick("shell"),
+            quick("ux", "product", "research"),
+            quick(["ux"]),
+            '{"job":false,"web":false}',
+            '"ux"',
+            "bad",
+        ]
+        for index, data in enumerate(invalid, 1):
+            m = replace(M, ts=f"123456789{index}.000001")
+            self.j.receive(m)
+            self.b.model.return_value = data
             with self.assertRaises(ValueError):
-                reply(M, "", Mock(return_value=data))
+                dispatch(self.b, m, {}, self.post)
+        self.post.assert_not_called()
 
 
-class Delivery(unittest.TestCase):
+class Delivery(Listener):
     def test_draft(self):
-        journal = Mock()
-        journal.context.return_value = ""
-        model = Mock(side_effect=['["ux"]', "화면"])
-        process(journal, M, model, None)
-        journal.finish.assert_called_once()
-        post = Mock(side_effect=RuntimeError)
-        with self.assertRaises(RuntimeError):
-            process(journal, M, Mock(side_effect=['["ux"]', "draft"]), post)
-        journal.failed.assert_not_called()
-        journal.finish.return_value = False
-        process(journal, M, Mock(side_effect=['["ux"]', "draft"]), post)
-        post.assert_called_once()
+        self.j.receive(M)
+        self.b.model.side_effect = [quick("ux"), "화면"] * 3
+        dispatch(self.b, M, {}, None)
+        self.assertIn("화면", self.j.materials()[0][0][-1])
+        m = replace(M, ts="1234567891.000001")
+        self.j.receive(m)
+        self.post.side_effect = RuntimeError
+        dispatch(self.b, m, {}, self.post)
+        self.j.retry()
+        self.assertIsNone(self.j.pending())
+        dispatch(self.b, m, {}, self.post)
+        self.post.assert_called_once()
 
     def test_failure(self):
-        journal, post = Mock(), Mock()
-        journal.context.return_value = ""
+        self.j.receive(M)
+        self.b.model.return_value = "bad"
         with self.assertRaises(ValueError):
-            process(journal, M, Mock(return_value="bad"), post)
-        journal.failed.assert_called_once_with(M)
-        post.assert_not_called()
+            dispatch(self.b, M, {}, self.post)
+        self.assertIsNone(self.j.pending())
+        self.j.retry()
+        self.assertEqual(self.j.pending(), M)
+        self.post.assert_not_called()
 
 
 class Isolation(unittest.TestCase):
@@ -60,7 +101,8 @@ class Isolation(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Hermes(root, {})
             model = Hermes(
-                root, dict(AX_MODEL="sample", AX_KEY="test", SLACK_TOKEN="private", CODEX_HOME="/tmp")
+                root,
+                dict(AX_MODEL="sample", AX_KEY="test", SLACK_TOKEN="private", CODEX_HOME="/tmp"),
             )
             env = model.environment("product")
             self.assertNotIn("SLACK_TOKEN", env)
@@ -73,7 +115,6 @@ class Isolation(unittest.TestCase):
 
 class History(unittest.TestCase):
     def test_import(self):
-        from .journal import Journal
         from .slack import backfill
 
         with TemporaryDirectory() as tmp:
@@ -97,19 +138,17 @@ class History(unittest.TestCase):
             self.assertFalse(j.receive(M))
 
 
-class Bots(unittest.TestCase):
+class Bots(Listener):
     def test_dispatch(self):
-        from dataclasses import replace
-
         from .slack.fleet import Fleet
-        from .worker import ROLES
 
         bots = {name: Mock(user_id=f"U{i}") for i, name in enumerate(ROLES)}
         fleet = Fleet(bots)
-        journal = Mock()
-        journal.context.return_value = ""
-        m = replace(M, text="<@U2> 의견 부탁해요")
-        process(journal, m, Mock(return_value="초안"), fleet.post, fleet.identities)
+        ux_id = bots["ux"].user_id
+        m = replace(M, text=f"<@{ux_id}> 의견 부탁해요")
+        self.j.receive(m)
+        self.b.model.side_effect = [quick("product"), "초안"]
+        dispatch(self.b, m, fleet.identities, fleet.post)
         bots["ux"].post.assert_called_once()
         bots["secretary"].post.assert_not_called()
         bots["ux"] = bots["secretary"]
@@ -117,32 +156,22 @@ class Bots(unittest.TestCase):
             Fleet(bots)
 
 
-class Regression(unittest.TestCase):
+class Regression(Listener):
     def test_late(self):
-        from dataclasses import replace
-
-        from .journal import Journal
-
-        with TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            j = Journal(root, M.team, M.channel)
-            j.archive(replace(M, text="긴 메시지 " * 2000 + "말미의 핵심단어"))
-            (j.export() / "project.md").write_text("팀 현황 참조")
-            evidence = j.context(replace(M, ts="1999999999.000001", text="핵심단어"))
-            self.assertIn("말미의 핵심단어", evidence)
-            self.assertIn("팀 현황 참조", evidence)
+        self.j.archive(replace(M, text="긴 메시지 " * 2000 + "말미의 핵심단어"))
+        (self.j.export() / "project.md").write_text("팀 현황 참조")
+        evidence = self.j.context(replace(M, ts="1999999999.000001", text="핵심단어"))
+        self.assertIn("말미의 핵심단어", evidence)
+        self.assertIn("팀 현황 참조", evidence)
 
     def test_independent(self):
-        from dataclasses import replace
-
         m = replace(M, text="<@U1> <@U2> <@U3>")
-        ids = dict(U1="product", U2="ux", U3="engineering")
-        journal = Mock()
-        journal.context.return_value = ""
-        post = Mock(side_effect=[RuntimeError, None, None])
-        with self.assertRaises(RuntimeError):
-            process(journal, m, Mock(return_value="검토"), post, ids)
-        self.assertEqual(post.call_count, 3)
+        ids = {"U1": "product", "U2": "ux", "U3": "engineering"}
+        self.j.receive(m)
+        self.b.model.side_effect = [quick("secretary"), "기획", "디자인", "개발"]
+        self.post.side_effect = [RuntimeError, None, None]
+        dispatch(self.b, m, ids, self.post)
+        self.assertEqual([call.args[0] for call in self.post.call_args_list], list(ids.values()))
 
     def test_backlog(self):
         from .worker import eligible

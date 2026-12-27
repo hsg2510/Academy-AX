@@ -1,0 +1,17 @@
+# AX supplies the complete tool allowlist. No deferred bridge or ambient tool discovery.
+tools:
+    tool_search:
+        enabled: 'off'
+agent:
+    auto_recovery_cycles: 0
+    stall_guards: false
+memory:
+    memory_enabled: false
+    user_profile_enabled: false
+security:
+    allow_lazy_installs: false
+# AX enforces the tighter role clock, including the separate Research writing window.
+timeouts:
+    tools:
+        sequential_call: 3700
+        concurrent_batch: 3700

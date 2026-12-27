@@ -1,12 +1,37 @@
 #!/bin/sh
 set -eu
 umask 077
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/../.."
+case "${1:-}" in
+    ""|--build-only) ;;
+    *) echo "usage: $0 [--build-only]" >&2; exit 2 ;;
+esac
 root="$HOME/.local/share/academy-ax"
 mkdir -p "$root"
-id="$(mktemp "$root/sandbox-build.XXXXXXXX")"
-trap 'test ! -f "$id" || unlink "$id"' EXIT
-/usr/local/bin/docker --host "unix://$HOME/.docker/run/docker.sock" build --network=none \
-    --iidfile "$id" -t academy-ax-tools:1 - < Dockerfile
-grep -Eq '^sha256:[a-f0-9]{64}$' "$id"
-mv "$id" "$root/sandbox.image"
+stage="$(mktemp -d "$root/sandbox-build.XXXXXXXX")"
+trap 'rm -rf "$stage"' EXIT
+mkdir "$stage/context" "$stage/context/ade"
+# Only committed manifests and pinned ADE sources go into the build context.
+git archive HEAD package.json pnpm-lock.yaml > "$stage/input.tar"
+tar -xf "$stage/input.tar" -C "$stage/context"
+for manifest in package.json pnpm-lock.yaml; do
+    test ! -L "$manifest" && test -f "$manifest" && cmp "$manifest" "$stage/context/$manifest" || {
+        echo "Uncommitted or invalid project manifest: $manifest" >&2
+        exit 1
+    }
+done
+revision="$(sed -n 's/^revision=\([0-9a-f]*\)$/\1/p' scripts/setup-ade.sh)"
+test "${#revision}" = 40
+git -C .ade/tools/source archive "$revision" > "$stage/ade.tar"
+tar -xf "$stage/ade.tar" -C "$stage/context/ade"
+cp team/sandbox/Dockerfile "$stage/context/Dockerfile"
+/usr/local/bin/docker --host "unix://$HOME/.docker/run/docker.sock" build \
+    --iidfile "$stage/image" "$stage/context"
+grep -Eq '^sha256:[a-f0-9]{64}$' "$stage/image"
+cat "$stage/image"
+printf '\n'
+if [ "${1:-}" != --build-only ]; then
+    /usr/local/bin/docker --host "unix://$HOME/.docker/run/docker.sock" image tag \
+        "$(cat "$stage/image")" academy-ax-tools:1
+    mv "$stage/image" "$root/sandbox.image"
+fi

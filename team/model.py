@@ -1,18 +1,12 @@
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Mapping
 
 from .budget import REPORT_PROCESS_SECONDS, REPORT_SECONDS, remaining, writing_report
-from .worker import POLICY, ROLES
-
-
-def initialize(root: Path) -> None:
-    for role, (label, duty) in ROLES.items():
-        home = root / "roles" / role / ".hermes"
-        home.mkdir(parents=True, exist_ok=True, mode=0o700)
-        (home / "SOUL.md").write_text(f"# Academy-AX {label}\n\n{duty}\n\n{POLICY}\n")
+from .codex import MODEL
+from .worker import ROLES
+from .session import program
 
 
 class Hermes:
@@ -21,7 +15,11 @@ class Hermes:
         self.key = settings.get("AX_KEY", "").strip()
         self.model = settings.get("AX_MODEL", "").strip()
         self.url = settings.get("AX_URL", "https://api.openai.com/v1")
-        if not self.key or not self.model or not self.url.startswith(("https://", "http://127.0.0.1:")):
+        if (
+            not self.key
+            or not self.model
+            or not self.url.startswith(("https://", "http://127.0.0.1:"))
+        ):
             raise ValueError("AX_KEY, AX_MODEL and secure AX_URL required")
 
     def environment(self, role: str) -> dict:
@@ -39,17 +37,13 @@ class Hermes:
         )
 
     def __call__(self, role, prompt):
-        return self.invoke(role, prompt, False)
-
-    def invoke(self, role, prompt, actions):
         env = self.environment(role)
-        if actions:
-            env["AX_ACTIONS"] = "1"
-        report = role == "research" and not actions and writing_report()
+
+        report = role == "research" and writing_report()
         timeout = remaining(REPORT_PROCESS_SECONDS if report else 150)
         env["AX_TIMEOUT"] = str(max(1, min(REPORT_SECONDS if report else 115, timeout - 10)))
         run = subprocess.run(
-            [sys.executable, "-I", str(Path(__file__).with_name("invoke.py").resolve())],
+            program(),
             env=env,
             cwd=env["HOME"],
             input=prompt,
@@ -71,7 +65,7 @@ class Subscription(Hermes):
     def __init__(self, root: Path, account: Path):
         super().__init__(
             root,
-            dict(AX_MODEL="gpt-6.3-astra", AX_KEY="subscription-only", AX_URL="http://127.0.0.1:1/v1"),
+            dict(AX_MODEL=MODEL, AX_KEY="subscription-only", AX_URL="http://127.0.0.1:1/v1"),
         )
         self.account = account
         self.cli = account / ".local/bin/codex"
@@ -82,7 +76,10 @@ class Subscription(Hermes):
             env=self.environment("secretary"),
             timeout=10,
         )
-        if result.returncode or "logged in using chatgpt" not in (result.stderr + result.stdout).lower():
+        if (
+            result.returncode
+            or "logged in using chatgpt" not in (result.stderr + result.stdout).lower()
+        ):
             raise ValueError("Codex ChatGPT login required")
 
     def environment(self, role: str) -> dict:

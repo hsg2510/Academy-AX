@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 
 from .archive import Versions
 from .brain import Brain
+from .attention import Context as Evidence
 from .inputs import figma, github
 from .journal import Journal
 from .test_team import M
@@ -50,8 +51,8 @@ class Context(Case):
         for n, text in [(2, "이전"), (3, "최신"), (5, "미래")]:
             self.j.archive(replace(M, ts=f"1234567890.00000{n}", text=f"[결정] MVP | {text}"))
         query = replace(M, ts="1234567890.000004")
-        with patch.object(self.b, "lookup", return_value="문서 근거"):
-            result = self.b.for_role(query, "product")
+        self.j.archive(replace(M, ts="1234567890.0000015", text="문서 근거"))
+        result = Evidence(self.b, query, "product").initial()
         self.assertIn("최신", result)
         self.assertNotIn("미래", result)
         self.assertNotIn("이전", result)
@@ -59,7 +60,7 @@ class Context(Case):
 
     def test_live_tasks_in_dispatch(self):
         """TEAM-KNOWLEDGE-03 TEAM-KNOWLEDGE-05 refresh work before scheduled sync."""
-        from .worker import drafts
+        from .dispatch import dispatch
 
         for n, text in [
             (2, "[차단] 자료 | 승인 대기"),
@@ -67,18 +68,20 @@ class Context(Case):
             (4, "[할일] MVP | 확인 요청"),
         ]:
             self.j.archive(replace(M, ts=f"1234567890.00000{n}", text=text))
-        model = Mock(return_value="검토")
+        self.b.model = Mock(side_effect=['{"roles":[],"web":false,"job":false}', "검토"])
         msg = replace(self.next, text="<@U01> 어떻게 됐어?")
-        drafts(msg, "", model, {"U01": "research"}, self.b.for_role)
-        _, prompt = model.call_args.args
+        self.j.receive(msg)
+        dispatch(self.b, msg, {"U01": "research"}, None)
+        role, prompt = self.b.model.call_args.args
+        self.assertEqual(role, "research")
         self.assertIn("승인됨", prompt)
         self.assertIn("확인 요청", prompt)
         self.assertNotIn("승인 대기", prompt)
-        self.assertNotIn("<@U01>", prompt.split("추가 인용 자료")[-1])
+        self.assertEqual(prompt.count("<@U01>"), 1)
 
     def test_followup_search(self):
-        with patch.object(self.b, "lookup", return_value="근거") as lookup:
-            self.b.for_role(self.next, "research")
+        with patch.object(self.b.engine, "query", return_value=[]) as lookup:
+            Evidence(self.b, self.next, "research").initial()
             self.assertIn(M.text, lookup.call_args.args[0])
 
     def test_thread(self):
@@ -86,11 +89,11 @@ class Context(Case):
         elsewhere = replace(self.next, thread=self.next.ts)
         self.assertNotIn("저비용 방안", self.j.context(elsewhere))
         self.assertNotIn("저비용 방안", self.j.context(M))
-        self.assertIn("저비용 방안", self.b.for_role(elsewhere, "research"))
-        self.assertNotIn("저비용 방안", self.b.for_role(elsewhere, "ux"))
-        self.assertNotIn("저비용 방안", self.b.for_role(M, "research"))
-        with patch.object(self.b, "lookup", return_value="관련 사항") as lookup:
-            self.assertIn("관련 사항", self.b.for_role(elsewhere, "ux"))
+        self.assertIn("저비용 방안", Evidence(self.b, elsewhere, "research").initial())
+        self.assertNotIn("저비용 방안", Evidence(self.b, elsewhere, "ux").initial())
+        self.assertNotIn("저비용 방안", Evidence(self.b, M, "research").initial())
+        with patch.object(self.b.engine, "query", return_value=[]) as lookup:
+            Evidence(self.b, elsewhere, "ux").initial()
             self.assertIn("ux", lookup.call_args.args[0])
 
 

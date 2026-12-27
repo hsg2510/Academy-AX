@@ -1,75 +1,15 @@
-"""One isolated Hermes turn. Only typed AX requests may leave this process."""
+"""Hermes owns conversation state and tool dispatch inside a dedicated role home."""
 
 import json
 import os
+import subprocess
 import sys
-from pathlib import Path
+import time
+from multiprocessing.connection import Connection
+from uuid import uuid4
 
-
-def subscription(request, **kwargs):
-    import subprocess
-    import time
-
-    from openai.types.chat import ChatCompletion
-
-    env = os.environ
-    cmd = [
-        env["AX_CLI"],
-        "exec",
-        "--ignore-user-config",
-        "--ephemeral",
-        "--skip-git-repo-check",
-        "--model",
-        env["AX_MODEL"],
-        "--sandbox",
-        "read-only",
-        "--disable",
-        "shell_tool",
-        "--disable",
-        "unified_exec",
-        "--disable",
-        "apps",
-        "-c",
-        'web_search="disabled"',
-        "-c",
-        'model_provider="openai"',
-        "-c",
-        'forced_login_method="chatgpt"',
-        "-c",
-        'model_reasoning_effort="medium"',
-        "-",
-    ]
-    prompt = "Follow the Hermes task. Return only the requested format.\n"
-    if env.get("AX_ACTIONS"):
-        prompt += "Choose a tool by returning one JSON action object. The AX supervisor executes it and supplies observations. Never simulate results.\n"
-    try:
-        result = subprocess.run(
-            cmd,
-            input=prompt + json.dumps(request["messages"], ensure_ascii=False),
-            env={k: env[k] for k in ("HOME", "PATH", "CODEX_HOME", "LANG")},
-            text=True,
-            capture_output=True,
-            timeout=float(env.get("AX_TIMEOUT", "115")),
-        )
-    except subprocess.TimeoutExpired:
-        # A provider retry would outlive the supervisor and leave an orphaned CLI.
-        raise SystemExit(124) from None
-    if result.returncode or not result.stdout.strip():
-        raise SystemExit("Codex failure")
-    return ChatCompletion(
-        id="chatcmpl-academy",
-        model=env["AX_MODEL"],
-        created=int(time.time()),
-        object="chat.completion",
-        choices=[
-            dict(
-                index=0,
-                finish_reason="stop",
-                message=dict(role="assistant", content=result.stdout.strip()),
-            )
-        ],
-    )
-
+from .codex import MODEL, complete
+from .session import receive, send
 
 FIELDS = {
     "search": ["query"],
@@ -82,94 +22,134 @@ FIELDS = {
 }
 
 
-def register(plugin):
-    """Hermes validates named capabilities. JSON over stdout is the supervisor transport."""
-    names = set()
-    for action, fields in FIELDS.items():
-        name = "ax_" + action
-        schema = dict(
-            name=name,
-            description="Submit a scoped " + action + " request to the AX supervisor",
-            parameters=dict(
-                type="object",
-                properties={k: dict(type="integer" if k == "offset" else "string") for k in fields},
-                required=[k for k in fields if k != "offset"],
-                additionalProperties=False,
-            ),
+def _completion(content, calls=None):
+    from openai.types.chat import ChatCompletion
+
+    return ChatCompletion(
+        id="chatcmpl-academy",
+        model=os.environ.get("AX_MODEL", MODEL),
+        created=int(time.time()),
+        object="chat.completion",
+        choices=[
+            dict(
+                index=0,
+                finish_reason="tool_calls" if calls else "stop",
+                message=dict(role="assistant", content=content, tool_calls=calls),
+            )
+        ],
+    )
+
+
+def subscription(request, **kwargs):
+    env = os.environ
+    try:
+        text = complete(
+            env, json.dumps(request["messages"], ensure_ascii=False), float(env["AX_TIMEOUT"])
         )
-
-        def send(args, kind=action):
-            return json.dumps(dict(action=kind, **args), ensure_ascii=False)
-
-        if not plugin.register_tool(name, "academy_ax", schema, send):
-            raise RuntimeError("AX capability collision")
-        names.add(name)
-    return names
+    except subprocess.TimeoutExpired:
+        raise SystemExit(124) from None
+    except RuntimeError:
+        raise SystemExit("Codex failure") from None
+    return _completion(text)
 
 
-def request(text, names):
-    import re
+class Workflow:
+    def __init__(self, channel):
+        self.channel = channel
 
-    from tools.registry import registry
+    def ask(self, kind, value):
+        send(self.channel, [kind, value])
+        return receive(self.channel)
 
-    data = json.loads(re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", text))
-    action = data["action"]
-    if action == "finish":
-        return json.dumps(data, ensure_ascii=False)
-    name = "ax_" + action
-    if name not in names:
-        raise ValueError("invalid capability")
-    args = {k: data[k] for k in FIELDS[action] if k in data}
-    value = registry.dispatch(name, args)
-    result = json.loads(value) if isinstance(value, str) else value
-    if result.get("action") != action:
-        raise ValueError("invalid arguments")
-    result["plan"] = str(data.get("plan", ""))[:240]
-    return json.dumps(result, ensure_ascii=False)
+    def generate(self, request, **kwargs):
+        data = self.ask("model", request["messages"])
+        action = data.pop("action")
+        if action == "finish":
+            return _completion(data["answer"])
+        plan = data.pop("plan", None)
+        call = dict(name="ax_" + action, arguments=json.dumps(data, ensure_ascii=False))
+        return _completion(plan, [dict(id="call_" + uuid4().hex, type="function", function=call)])
+
+    def register(self, plugin):
+        names = set()
+        for action, fields in FIELDS.items():
+            name = "ax_" + action
+            schema = dict(
+                name=name,
+                description="Submit a scoped " + action + " request to the AX supervisor",
+                parameters=dict(
+                    type="object",
+                    properties={
+                        k: dict(type="integer" if k == "offset" else "string") for k in fields
+                    },
+                    required=[k for k in fields if k != "offset"],
+                    additionalProperties=False,
+                ),
+            )
+
+            def execute(args, kind=action, **kwargs):
+                return self.ask("tool", dict(action=kind, **args))
+
+            if not plugin.register_tool(name, "academy_ax", schema, execute):
+                raise RuntimeError("AX capability collision")
+            names.add(name)
+        return names
 
 
-def main():
+def _agent(work):
     from run_agent import AIAgent
+    from hermes_cli.plugins import PluginContext, PluginManifest, get_plugin_manager
 
     env = os.environ
-    allowed = set()
-    if "AX_CLI" in env:
-        from hermes_cli.plugins import PluginContext, PluginManifest, get_plugin_manager
-
-        plugin = PluginContext(PluginManifest(name="academy-ax"), get_plugin_manager())
-        if env.get("AX_ACTIONS"):
-            allowed = register(plugin)
-        plugin.register_middleware("llm_execution", subscription)
+    plugin = PluginContext(PluginManifest(name="academy-ax"), get_plugin_manager())
+    allowed = work.register(plugin) if work else set()
+    if work or "AX_CLI" in env:
+        plugin.register_middleware("llm_execution", work.generate if work else subscription)
+    credentials = dict()
+    credentials["api_key"] = env.get("AX_KEY", "local")
     agent = AIAgent(
         provider="custom",
         api_mode="chat_completions",
-        model=env["AX_MODEL"],
-        api_key=env["AX_KEY"],
-        base_url=env["AX_URL"],
-        enabled_toolsets=["academy_ax"] if allowed else [],
-        max_iterations=2,
+        model=env.get("AX_MODEL", MODEL),
+        **credentials,
+        base_url=env.get("AX_URL", "http://127.0.0.1:1/v1"),
+        enabled_toolsets=["academy_ax"] if work else [],
+        max_iterations=12 if work else 2,
         quiet_mode=True,
         skip_context_files=True,
+        load_soul_identity=True,
         skip_memory=True,
         skip_background_review=True,
-        ephemeral_system_prompt=(Path(env["HERMES_HOME"]) / "SOUL.md").read_text(),
+        ephemeral_system_prompt=_skill() if work else None,
     )
-    if allowed:
-        from tools.schemas import get_tool_definitions
+    check_tools(agent.tools, allowed)
+    return agent
 
-        agent.tools = get_tool_definitions(
-            enabled_toolsets=["academy_ax"], quiet_mode=True, skip_tool_search_assembly=True
-        )
-    if {t["function"]["name"] for t in agent.tools} != allowed:
-        raise RuntimeError(
-            "unexpected tool exposure " + str([t["function"]["name"] for t in agent.tools])
-        )
-    result = agent.run_conversation(sys.stdin.read())
+
+def check_tools(tools, allowed):
+    if len(tools) != len(allowed) or {t["function"]["name"] for t in tools} != allowed:
+        raise RuntimeError("unexpected tool exposure")
+
+
+def _skill():
+    from agent.skill_commands import build_preloaded_skills_prompt
+
+    text, names, missing = build_preloaded_skills_prompt(["ax-work"])
+    if names != ["ax-work"] or missing or not text:
+        raise RuntimeError("missing AX skill")
+    return text
+
+
+def _run(prompt, work=None):
+    result = _agent(work).run_conversation(prompt)
     if result.get("failed") or result.get("error") or not result.get("final_response"):
         raise RuntimeError("model failure")
-    text = result["final_response"]
-    print(json.dumps(request(text, allowed) if allowed else text))
+    return result["final_response"]
 
 
-if __name__ == "__main__":
-    main()
+def main():
+    if "AX_CHANNEL" in os.environ:
+        with Connection(int(os.environ["AX_CHANNEL"])) as channel:
+            send(channel, ["answer", _run(receive(channel), Workflow(channel))])
+    else:
+        print(json.dumps(_run(sys.stdin.read())))

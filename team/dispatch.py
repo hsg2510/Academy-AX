@@ -51,11 +51,11 @@ def route(brain, m, ids):
         if "research" in direct and re.search("리서치|검색|조사|벤치마킹|경쟁사.*비교", m.text):
             return dict(roles=direct, job=True, formats=formats(m.text), web=not offline(m.text))
         return dict(roles=direct, job=False, formats=[], web=False)
-    roles = direct or choice["roles"]
+    roles = direct or choice.get("roles")
     if (
         not isinstance(roles, list)
         or (not direct and len(roles) > 2)
-        or any(r not in ROLES for r in roles)
+        or any(not isinstance(r, str) or r not in ROLES for r in roles)
     ):
         raise ValueError("invalid route")
     if (

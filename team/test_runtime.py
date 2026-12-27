@@ -12,6 +12,7 @@ from .providers import Provider, claude
 from .runtime import run
 from .settings import CHANNEL, TEAM
 from .test_team import M
+from .test_hermes import isolated_workflow
 from .work import enqueue, handle
 
 
@@ -21,6 +22,7 @@ def plan(**kwargs):
 
 class Runtime(unittest.TestCase):
     def setUp(self):
+        isolated_workflow(self)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
@@ -108,7 +110,9 @@ class Runtime(unittest.TestCase):
         self.j.finish(self.m, "[리서치 · 검토안] 가격 기준")
         self.b.model.return_value = plan(roles=[], job=True, web=True)
         m = replace(
-            self.m, ts="1234567891.000001", text="이대로 리서치 진행해서 보고서를 .html 파일로 작성해줘"
+            self.m,
+            ts="1234567891.000001",
+            text="이대로 리서치 진행해서 보고서를 .html 파일로 작성해줘",
         )
         task = route(self.b, m, ids)
         self.assertEqual(task["roles"], ["research"])
@@ -142,7 +146,9 @@ class Runtime(unittest.TestCase):
         """AX-RUN-05 cross-role evidence excludes unapproved drafts."""
         from .runtime import shared
 
-        initial = plan(items=[dict(kind="draft", text="private"), dict(kind="approved", text="shared")])
+        initial = plan(
+            items=[dict(kind="draft", text="private"), dict(kind="approved", text="shared")]
+        )
         self.assertNotIn("private", shared(initial))
         self.assertIn("shared", shared(initial))
 
@@ -174,7 +180,7 @@ class Runtime(unittest.TestCase):
         self.j.receive(m)
         self.b.model.side_effect = ["broken", "안녕하세요\n\n[개발·QA · 검토안] 기록"]
         dispatch(self.b, m, {"U555": "research"}, None)
-        from .vault import responses
+        from .worker import responses
 
         self.assertEqual([r for r, _ in responses(self.j.materials()[0][0][5])], ["research"])
 
@@ -224,9 +230,9 @@ class Runtime(unittest.TestCase):
         )
         with patch("team.runtime.Context") as context:
             instance = context.return_value
-            instance.initial.return_value = instance.search.return_value = instance.read.return_value = (
-                instance.app.return_value
-            ) = "test"
+            instance.initial.return_value = instance.search.return_value = (
+                instance.read.return_value
+            ) = instance.app.return_value = "test"
             result = run(self.b, self.m, "secretary", model)
             instance.read.assert_called_once_with("test", 750)
             instance.app.assert_called_once_with("github", "PR")

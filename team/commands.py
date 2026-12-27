@@ -133,7 +133,8 @@ def operate(journal, args):
         write(target, _quote(body))
         return str(target)
     if cmd == "status":
-        status = json.loads((brain.cache / "status.json").read_text())
+        cache = brain.cache / "status.json"
+        status = json.loads(cache.read_text()) if cache.exists() else {}
         health = brain.cache / "maintenance.json"
         if health.exists():
             status["maintenance"] = json.loads(health.read_text())

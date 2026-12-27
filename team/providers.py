@@ -8,7 +8,10 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from team.budget import remaining
+from .budget import remaining
+from .codex import complete
+from .model import Subscription
+from .profiles import soul
 
 from .settings import CHANNEL, ROOT, TEAM
 
@@ -103,13 +106,13 @@ class Provider:
         self.max_enabled = _enabled(m, config)
 
     def turn(self, role, prompt):
-        from .model import Subscription
-
-        if isinstance(self.base, Subscription) and not (role == "engineering" and self.max_enabled):
-            return self.base.invoke(role, prompt, True)
+        if role == "engineering" and self.max_enabled:
+            return claude(prompt)
+        if isinstance(self.base, Subscription):
+            return complete(self.base.environment(role), prompt, remaining(115))
         return self(role, prompt)
 
     def __call__(self, role, prompt):
         if role == "engineering" and self.max_enabled:
-            return claude(prompt)
+            return claude(soul(role) + prompt)
         return self.base(role, prompt)

@@ -12,12 +12,14 @@ from .providers import claude
 from .runtime import run
 from .sandbox import options
 from .test_team import M
+from .test_hermes import isolated_workflow
 
 LIMITS = dict(secretary=1200, product=1200, research=1200, ux=2400, engineering=3600)
 
 
 class Times(unittest.TestCase):
     def setUp(self):
+        isolated_workflow(self)
         self.clock = patch("team.budget.time.monotonic", return_value=100)
         self.time = self.clock.start()
         self.addCleanup(self.clock.stop)
@@ -47,19 +49,21 @@ class Times(unittest.TestCase):
         ) as proc:
             for role, seconds in LIMITS.items():
                 with budget.task(role):
-                    self.model.invoke(role, "action", True)
+                    self.model(role, "action")
                     self.assertEqual(float(proc.call_args.kwargs["env"]["AX_TIMEOUT"]), 115)
                     self.assertEqual(proc.call_args.kwargs["timeout"], 150)
                     if role == "research":
                         with budget.writing():
                             self.model(role, "report")
-                            self.assertEqual(float(proc.call_args.kwargs["env"]["AX_TIMEOUT"]), 1200)
+                            self.assertEqual(
+                                float(proc.call_args.kwargs["env"]["AX_TIMEOUT"]), 1200
+                            )
                     self.model(role, "review")
                     self.assertEqual(float(proc.call_args.kwargs["env"]["AX_TIMEOUT"]), 115)
                     self.model("research", "advice")
                     self.assertEqual(float(proc.call_args.kwargs["env"]["AX_TIMEOUT"]), 115)
                     self.time.return_value += seconds - 60
-                    self.model.invoke(role, "action", True)
+                    self.model(role, "action")
                     self.assertLessEqual(float(proc.call_args.kwargs["env"]["AX_TIMEOUT"]), 60)
                     self.assertLessEqual(proc.call_args.kwargs["timeout"], 60)
                     self.time.return_value += 60
@@ -81,7 +85,9 @@ class Times(unittest.TestCase):
         )
         response = Mock(
             returncode=0,
-            stdout=json.dumps(dict(result="ok", is_error=False, modelUsage={"claude-opus-5-6": {}})),
+            stdout=json.dumps(
+                dict(result="ok", is_error=False, modelUsage={"claude-opus-5-6": {}})
+            ),
         )
         for owner, seconds in LIMITS.items():
             with (

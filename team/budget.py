@@ -19,6 +19,10 @@ def remaining(limit):
     return min(limit, seconds)
 
 
+def check_deadline():
+    remaining(1)
+
+
 @contextmanager
 def budget(limit):
     token = _deadline.set(time.monotonic() + remaining(limit))
