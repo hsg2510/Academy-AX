@@ -3,8 +3,6 @@
 import json
 from urllib.request import Request, urlopen
 
-from .worker import POLICY
-
 
 def brave(query: str, token: str):
     if not token or not query.strip():
@@ -25,11 +23,14 @@ def evidence(queries, search):
 
 def report(queries, search, model):
     sources = evidence(queries, search)
-    data = json.dumps(dict(questions=queries, sources=dict(enumerate(sources, 1))), ensure_ascii=False)
-    guide = POLICY + " 검색 발췌의 근거와 한계를 비교하고 출처를 표시하라."
+    data = json.dumps(
+        dict(questions=queries, sources=dict(enumerate(sources, 1))), ensure_ascii=False
+    )
+    guide = "검색 발췌의 근거와 한계를 비교하고 출처를 표시하라."
     first = model("research", guide + " 합의점, 상충점과 한계를 분석하라.\n" + data)
     review = (
-        guide + " 초안을 원문 발췌와 대조하고 오류를 고쳐 근거와 미확인 사항을 분리한 최종안을 작성하라."
+        guide
+        + " 초안을 원문 발췌와 대조하고 오류를 고쳐 근거와 미확인 사항을 분리한 최종안을 작성하라."
     )
     answer = model("research", review + "\n" + data + "\n초안:\n" + first)
     links = [f"[{i}] <{url}>" for i, (url, _) in enumerate(sources, 1)]

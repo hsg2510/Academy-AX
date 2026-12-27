@@ -7,9 +7,8 @@ from dataclasses import replace
 
 from .budget import task as role_task
 from .ledger import Ledger
-from .scope import offline, public_topic
-from .vault import responses
-from .worker import POLICY, ROLES
+from .scope import offline
+from .worker import ROLES, responses
 
 
 def command(m, ids):
@@ -86,10 +85,7 @@ def digest(j, m, model):
             parts[-1] += "\n" + span
     if len(parts) > 12:
         raise ValueError("oversized")
-    guide = (
-        POLICY
-        + "\n이 스레드의 목적, 의견, 명시적 결정과 미해결 질문을 출처와 함께 종합하라. AI 발언은 검토안이다.\n"
-    )
+    guide = "이 스레드의 목적, 의견, 명시적 결정과 미해결 질문을 출처와 함께 종합하라. AI 발언은 검토안이다.\n"
     notes = [model("secretary", guide + part) for part in parts]
     return notes[0] if len(notes) == 1 else model("secretary", guide + "\n".join(notes))
 
@@ -106,7 +102,10 @@ def submit(j, m, ledger):
         key = ledger.create(prev, ",".join(roles), draft)
         if ledger.get(ts)["state"] not in ("Draft", "Reviewed"):
             return "secretary", f"이미 처리한 기록 · {key}"
-        return "secretary", f"검토 대상 {key} · {origin}\n{draft[:350]}\n[검토] {key} → [승인] {key}"
+        return (
+            "secretary",
+            f"검토 대상 {key} · {origin}\n{draft[:350]}\n[검토] {key} → [승인] {key}",
+        )
     raise ValueError("no previous draft")
 
 
@@ -142,19 +141,17 @@ def execute(brain, m, task, token):
             f"자료 등록 · {s.title[:150]} · {s.key} · 다음 위키 갱신 때 검색에 반영됩니다.",
         )
     role = "research" if kind == "deep" else "secretary"
-    work = ledger.get(m.ts)
-    if not work:
-        if kind == "deep":
-            from .attention import Context
-            from .inquiry import run
+    if kind == "deep":
+        from .jobs import deep_report
 
-            with role_task(role):
-                result = run(public_topic(j, m), Context(brain, m, role).initial(), brain.model)
-        else:
+        work = deep_report(brain, m)
+    else:
+        work = ledger.get(m.ts)
+        if not work:
             with role_task(role):
                 result = digest(j, m, brain.model)
-        ledger.create(m, role, result)
-        work = ledger.get(m.ts)
+            ledger.create(m, role, result)
+            work = ledger.get(m.ts)
     key = work["id"]
     return (
         role,
@@ -166,12 +163,24 @@ def handle(brain, m, task, post, token, upload=None):
     j = brain.journal
     j.context_scope(m)
     with j.transaction() as db:
-        if not db.execute("SELECT ts FROM messages WHERE ts=? AND state='queued'", (m.ts,)).fetchone():
+        if not db.execute(
+            "SELECT ts FROM messages WHERE ts=? AND state='queued'", (m.ts,)
+        ).fetchone():
             return
+    try:
+        return _handle_queued(brain, m, task, post, token, upload)
+    except Exception as error:
+        j.hold(m, error)
+        raise
+
+
+def _handle_queued(brain, m, task, post, token, upload):
+    j = brain.journal
     if task[0] == "design":
         from .design.design import deliver
 
         return deliver(brain, m, task[1], post, upload)
+    stored = ""
     try:
         if task[0] == "agent" or (task[0] == "deep" and upload):
             from .jobs import deliver
@@ -187,8 +196,9 @@ def handle(brain, m, task, post, token, upload=None):
             "file": "파일 등록 보류 · 이 채널에 공유된 지원 파일인지 확인해 주세요.",
             "url": "등록 보류 · 공개 HTTPS 주소와 문서 형식을 확인해 주세요.",
         }.get(task[0], "작업 보류 · 스레드와 입력을 확인해 주세요.")
-    # Command receipts and briefing previews must not become new evidence.
-    stored = body if task[0] in ("deep", "digest") else ""
+    else:
+        # Only successful report bodies may become new evidence.
+        stored = body if task[0] in ("deep", "digest") else ""
     with j.transaction() as db:
         done = db.execute(
             "UPDATE messages SET state='done',draft=? WHERE ts=? AND state='queued'", (stored, m.ts)

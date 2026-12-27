@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from team.budget import remaining
+from team.codex import command
 
 _WEB_PROMPT = """AX Research 공개 근거 수집 단계다. 다음 단계에서 별도 모델이 상세 보고서와 구현안을 작성한다.
 live web search로 사용자 요청의 주요 기능별로 적합한 실제 기술과 참고 프로젝트 또는 서비스를 빠르게 찾아라. 여러 검색어를 한번에 묶어 검색한다.
@@ -84,39 +85,16 @@ def query_web(question):
 
 def _search(question):
     account = Path.home()
-    cmd = [
-        str(account / ".local/bin/codex"),
-        "exec",
-        "--json",
-        "--ignore-user-config",
-        "--ephemeral",
-        "--skip-git-repo-check",
-        "--model",
-        "gpt-6.3-astra",
-        "--sandbox",
-        "read-only",
-        "--disable",
-        "shell_tool",
-        "--disable",
-        "unified_exec",
-        "--disable",
-        "apps",
-        "-c",
-        'web_search="live"',
-        "-c",
-        'model_provider="openai"',
-        "-c",
-        'forced_login_method="chatgpt"',
-        "-c",
-        'model_reasoning_effort="medium"',
-        "-",
-    ]
+    cmd = command(account / ".local/bin/codex", research=True)
     with TemporaryDirectory() as tmp:
         result = subprocess.run(
             cmd,
             cwd=tmp,
             env=dict(
-                HOME=tmp, PATH="/usr/bin:/bin", LANG="en_US.UTF-8", CODEX_HOME=str(account / ".codex")
+                HOME=tmp,
+                PATH="/usr/bin:/bin",
+                LANG="en_US.UTF-8",
+                CODEX_HOME=str(account / ".codex"),
             ),
             input=_WEB_PROMPT + question,
             text=True,

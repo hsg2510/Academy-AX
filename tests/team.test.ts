@@ -1,11 +1,5 @@
-import { spawnSync } from 'node:child_process';
-import { expect, test } from 'vitest';
-
-function verify(suite: string) {
-    const result = spawnSync('python3', ['-B', '-m', 'unittest', suite], { encoding: 'utf8' });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stderr).toMatch(/Ran [1-9]/);
-}
+import { test } from 'vitest';
+import { verify } from './python';
 
 test('TEAM-BRAIN-01 Slack 수신과 스레드 발신 범위', () => {
     verify('team.slack.test_slack');

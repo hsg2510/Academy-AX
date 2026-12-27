@@ -36,7 +36,15 @@ def _perform(brain, m, choice):
         if trace.issues:
             results[role]["issues"] = trace.issues
             for issue in trace.issues:
-                print("실행 진단", m.ts, role, issue["stage"], issue["error"], file=sys.stderr, flush=True)
+                print(
+                    "실행 진단",
+                    m.ts,
+                    role,
+                    issue["stage"],
+                    issue["error"],
+                    file=sys.stderr,
+                    flush=True,
+                )
     return results
 
 
@@ -54,6 +62,22 @@ def prepared(j, m):
         return json.loads(row[0]) if row else None
 
 
+def deep_report(brain, m):
+    from .attention import Context
+    from .budget import task as role_task
+    from .inquiry import run as research
+
+    j = brain.journal
+    ledger = Ledger(j)
+    existing = ledger.get(m.ts)
+    if existing:
+        return existing
+    with role_task("research"):
+        report = research(public_topic(j, m), Context(brain, m, "research").initial(), brain.model)
+    ledger.create(m, "research", report)
+    return ledger.get(m.ts)
+
+
 def _prepare(brain, m, task):
     j = brain.journal
     if task[0] == "agent":
@@ -64,17 +88,8 @@ def _prepare(brain, m, task):
             _save(j, m, results)
         return results, choice["formats"]
 
-    role = "research"
-    if not Ledger(j).get(m.ts):
-        from .attention import Context
-        from .budget import task as role_task
-        from .inquiry import run as research
-
-        with role_task(role):
-            report = research(public_topic(j, m), Context(brain, m, role).initial(), brain.model)
-        Ledger(j).create(m, role, report)
-    body = Ledger(j).get(m.ts)["body"]
-    results = {role: dict(body=body, patch="")}
+    body = deep_report(brain, m)["body"]
+    results = {"research": dict(body=body, patch="")}
     _save(j, m, results)
     return results, formats(m.text)
 
@@ -132,7 +147,8 @@ def _persist(j, m, results, formats, expected="queued"):
                 print(m.ts, type(error).__name__, issue, file=sys.stderr, flush=True)
     with j.transaction() as db:
         done = db.execute(
-            "UPDATE messages SET state='done',draft=? WHERE ts=? AND state=?", (body, m.ts, expected)
+            "UPDATE messages SET state='done',draft=? WHERE ts=? AND state=?",
+            (body, m.ts, expected),
         ).rowcount
         if done:
             db.execute("UPDATE runs SET delivery='claimed' WHERE ts=?", (m.ts,))
@@ -267,7 +283,9 @@ def recover_research(brain, m, result, post, upload):
             "UPDATE runs SET results=?,delivery='prepared' WHERE ts=?",
             (json.dumps(results, ensure_ascii=False), m.ts),
         )
-    done, sections, key, paths, issue = _persist(j, m, results, choice["formats"], expected="recovering")
+    done, sections, key, paths, issue = _persist(
+        j, m, results, choice["formats"], expected="recovering"
+    )
     if done:
         _deliver_prepared(j, m, results, sections, key, paths, issue, post, upload)
         j.export()

@@ -122,14 +122,24 @@ class History(Case):
 class Adapters(Case):
     def test_read_only(self):
         endpoint = "https://github.com/hsg2510/Academy-AX/"
-        issue = dict(number=1, title="제목", html_url=endpoint + "issues/1", state="open", body="내용")
+        issue = dict(
+            number=1, title="제목", html_url=endpoint + "issues/1", state="open", body="내용"
+        )
         commit = dict(sha="abc", html_url=endpoint + "commit/abc", commit=dict(message="추가"))
         rows = github(
-            Mock(side_effect=[dict(size=1), [issue, dict(issue, number=2, pull_request={})], [commit]])
+            Mock(
+                side_effect=[
+                    dict(size=1),
+                    [issue, dict(issue, number=2, pull_request={})],
+                    [commit],
+                ]
+            )
         )
         self.assertEqual(len(rows), 3)
         with self.assertRaises(ValueError):
-            github(Mock(side_effect=[dict(size=1), [dict(issue, html_url="https://bad.example")], []]))
+            github(
+                Mock(side_effect=[dict(size=1), [dict(issue, html_url="https://bad.example")], []])
+            )
         with self.assertRaises(ValueError):
             figma("../bad", "k")
         with self.assertRaises(ValueError):

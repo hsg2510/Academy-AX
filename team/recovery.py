@@ -10,6 +10,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .deliverables import attachment_name, verify_preview
 from .ingest.store import audit as check_intake
 from .retrieval import _passages
 from .vault import lint
@@ -46,7 +47,14 @@ def _check(folder):
     expected = json.loads((folder / "manifest.json").read_text())
     if expected != _manifest(folder) or "journal.sqlite3" not in expected:
         raise ValueError("snapshot mismatch")
-    with closing(sqlite3.connect((folder / "journal.sqlite3").as_uri() + "?mode=ro", uri=True)) as db:
+    # Older snapshots omitted previews, so validate the files present without requiring a PNG.
+    for name in expected:
+        path = Path(name)
+        if path.parts[0] == "outputs" and path.suffix == ".png":
+            verify_preview(folder, folder / path)
+    with closing(
+        sqlite3.connect((folder / "journal.sqlite3").as_uri() + "?mode=ro", uri=True)
+    ) as db:
         if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
             raise ValueError("damaged database")
         db.execute("SELECT ts FROM messages LIMIT 1")
@@ -69,11 +77,7 @@ def _include(path):
         return (
             len(path.parts) == 3
             and bool(re.fullmatch("[0-9a-f]{12}", path.parts[1]))
-            and (
-                path.name == "manifest.json"
-                or path.stem == "AX-" + path.parts[1]
-                and path.suffix in (".md", ".html", ".pdf", ".patch")
-            )
+            and (path.name == "manifest.json" or attachment_name(path, path.parts[1]))
         )
     if area == "Brain":
         return path.suffix in (".md", ".txt")
@@ -140,7 +144,9 @@ def backup(journal, base, *, daily=False):
         _check(dest)
         dest.rename(target)
     if daily:
-        old = sorted(p for p in base.iterdir() if re.fullmatch("daily-[0-9]{8}", p.name) and p.is_dir())
+        old = sorted(
+            p for p in base.iterdir() if re.fullmatch("daily-[0-9]{8}", p.name) and p.is_dir()
+        )
         for p in old[:-7]:
             if p < target:
                 _check(p)
@@ -201,7 +207,9 @@ def audit(brain):
                 issues.append("qmd/database")
             live = {
                 Path(r[0]).stem
-                for r in conn.execute("SELECT path FROM documents WHERE active=1 AND collection='brain'")
+                for r in conn.execute(
+                    "SELECT path FROM documents WHERE active=1 AND collection='brain'"
+                )
             }
             if live != records.keys():
                 issues.append("qmd/documents")

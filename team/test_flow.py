@@ -104,6 +104,7 @@ class Flow(unittest.TestCase):
     def test_revoke_memory(self):
         """TEAM-FLOW-03 no stale result in thread, role history, digest, approved index."""
         from .work import digest
+        from .attention import Context
 
         self.j.finish(M, "[리서치 · 검토안] UNIQUE_REVIEW")
         key = self.w.create(M, "research", "UNIQUE_REVIEW")
@@ -113,7 +114,9 @@ class Flow(unittest.TestCase):
         self.w.transition(self.msg(3, ""), key, "대체")
         m = self.msg(4, "후속 질문")
         self.assertNotIn("UNIQUE_REVIEW", self.j.context(m))
-        self.assertNotIn("UNIQUE_REVIEW", self.b.for_role(replace(m, thread=m.ts), "research"))
+        self.assertNotIn(
+            "UNIQUE_REVIEW", Context(self.b, replace(m, thread=m.ts), "research").initial()
+        )
         self.assertNotIn("UNIQUE_REVIEW", digest(self.j, m, lambda _, p: p))
         self.w.project(self.j.materials()[0], [])
         self.assertNotIn("UNIQUE_REVIEW", (self.v / "Briefing.md").read_text())

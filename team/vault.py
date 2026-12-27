@@ -8,7 +8,7 @@ from tempfile import NamedTemporaryFile
 
 from .inputs import imported, source
 from .journal.evidence import _quote
-from .worker import ROLES
+from .worker import ROLES, responses
 
 FOLDERS = {
     "00-Project": "Vision Goals Roadmap",
@@ -23,7 +23,6 @@ FOLDERS = {
     "raw": "slack document github figma research artifact draft",
 }
 AGENTS = {r: ("UX" if r == "ux" else r.title()) for r in ROLES}
-LABELS = {v[0]: k for k, v in ROLES.items()}
 SCHEMA = """# 팀 위키 사용법
 
 [[index|지식 지도]] · [[project|프로젝트 요약]] · [[00-Project/Current-State|현재 상태]]
@@ -70,13 +69,6 @@ def initialize(vault):
         write(vault / "SCHEMA.md", SCHEMA)
 
 
-def responses(draft):
-    for section in re.split(r"\n\n(?=\[[^\n]+ · 검토안\])", draft):
-        match = re.match(r"^\[([^\]]+) · 검토안\]", section)
-        if match and match[1] in LABELS:
-            yield LABELS[match[1]], section
-
-
 def manual(vault):
     for pattern, kind in [
         ("project.md", "document"),
@@ -120,7 +112,9 @@ def collect(journal):
 def mirror_body(s):
     digest = hashlib.sha256(s.text.encode()).hexdigest()
     meta = json.dumps(
-        dict(title=s.title, author=s.author, ts=s.ts, origin=s.origin, thread=s.thread, sha256=digest),
+        dict(
+            title=s.title, author=s.author, ts=s.ts, origin=s.origin, thread=s.thread, sha256=digest
+        ),
         ensure_ascii=False,
         indent=2,
     )

@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .brain import Brain
+from .attention import Context
 from .journal import Journal
 from .ledger import Ledger
 from .recovery import audit, backup, restore
@@ -37,7 +38,7 @@ class Live(unittest.TestCase):
             act(2, "[검토] " + key)
             act(3, "[승인] " + key)
             q = replace(M, thread="1234567894.000001", ts="1234567894.000001", text="QUIZ-7263")
-            self.assertIn("QUIZ-7263", b.for_role(q, "product"))
+            self.assertIn("QUIZ-7263", Context(b, q, "product").initial())
             act(4, "[등록] <https://example.org>")
             self.assertIn("자료 등록", replies[-1])
             b.refresh(root)

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Optional
 
 from team.contracts import Message
-from team.worker import ROLES
+from team.worker import ROLES, usable_draft
 
 from .evidence import build_context, label, snapshot
 
@@ -209,10 +209,16 @@ class Journal:
                 (m.thread, m.ts, m.ts),
             )
             excluded = self._withdrawn(db, m.ts)
-            replies = "\n".join(f"{link}\n{draft}" for ts, link, draft in turns if ts not in excluded)
+            replies = "\n".join(
+                f"{link}\n{draft}"
+                for ts, link, body in turns
+                if ts not in excluded and (draft := usable_draft(body, link))
+            )
             if replies:
                 summary += "같은 스레드의 AI 검토안 (발송·사실 미확인)\n" + replies[:5400] + "\n"
-            return summary + build_context(m, previous, db.execute("SELECT * FROM docs ORDER BY path"))
+            return summary + build_context(
+                m, previous, db.execute("SELECT * FROM docs ORDER BY path")
+            )
 
     def export(self) -> Path:
         with self._connect() as db:
@@ -233,6 +239,8 @@ class Journal:
             db.execute("BEGIN")
             messages = db.execute("""SELECT ts,thread,author,body,source,draft FROM messages
                                     ORDER BY length(ts) DESC,ts DESC""")
-            rows = tuple(tuple(row) for row in messages)
-            files = tuple(tuple(row) for row in db.execute("SELECT path,body FROM docs ORDER BY path"))
+            rows = tuple((*row[:-1], usable_draft(row["draft"], row["source"])) for row in messages)
+            files = tuple(
+                tuple(row) for row in db.execute("SELECT path,body FROM docs ORDER BY path")
+            )
             return rows, files

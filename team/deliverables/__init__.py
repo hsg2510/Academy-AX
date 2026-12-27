@@ -12,6 +12,7 @@ from ..settings import CHANNEL, STATE, TEAM
 from .presentation import html, pdf
 
 LIMIT = 20 * 1024 * 1024
+PNG = b"\x89PNG\r\n\x1a\n"
 
 
 def _hash(data):
@@ -39,6 +40,10 @@ def _check(path):
         return stream.read(LIMIT + 1)
 
 
+def attachment_name(path: Path, key: str) -> bool:
+    return path.stem == "AX-" + key and path.suffix in (".md", ".html", ".pdf", ".patch", ".png")
+
+
 def _verified(folder, key, paths):
     target = _folder(folder, key)
     if not 1 <= len(paths) <= 4 or len(paths) != len(set(paths)):
@@ -46,15 +51,14 @@ def _verified(folder, key, paths):
     receipt = json.loads(_check(target / "manifest.json"))
     files = []
     for path in paths:
-        if (
-            path.parent != target
-            or path.stem != "AX-" + key
-            or path.suffix not in (".md", ".html", ".pdf", ".patch", ".png")
-        ):
+        if path.parent != target or not attachment_name(path, key):
             raise ValueError("outside report")
         data = _check(path)
-        if _hash(data) != receipt["hashes"].get(path.name):
+        digest = _hash(data)
+        if digest != receipt["hashes"].get(path.name):
             raise ValueError("report changed")
+        if path.suffix == ".png" and (not data.startswith(PNG) or digest != receipt["input"]):
+            raise ValueError("preview changed")
         files.append({"filename": path.name, "title": path.name, "file": data})
     return receipt["input"], files
 
@@ -101,10 +105,16 @@ def render(
 
 
 def design_preview(folder, key, png):
-    if not png.startswith(b"\x89PNG\r\n\x1a\n"):
+    if not png.startswith(PNG):
         raise ValueError("invalid preview")
     target = _folder(folder, key)
-    return _store(target, folder, key, [target / ("AX-" + key + ".png")], _hash(png), [("png", png)])
+    return _store(
+        target, folder, key, [target / ("AX-" + key + ".png")], _hash(png), [("png", png)]
+    )
+
+
+def verify_preview(folder: Path, path: Path) -> None:
+    _verified(folder, path.parent.name, [path])
 
 
 def _store(target, folder, key, paths, fingerprint, items):
@@ -141,7 +151,9 @@ def upload(client, message: Message, paths: list[Path]) -> None:
         raise ValueError("Slack channel or thread mismatch")
     _, files = _verified(STATE / TEAM / CHANNEL, paths[0].parent.name, paths)
     try:
-        result = client.files_upload_v2(channel=CHANNEL, thread_ts=message.thread, file_uploads=files)
+        result = client.files_upload_v2(
+            channel=CHANNEL, thread_ts=message.thread, file_uploads=files
+        )
         ids = [item.get("id") for item in result.get("files", [])]
         if (
             result.get("ok") is not True

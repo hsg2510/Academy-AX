@@ -99,7 +99,13 @@ class Tools:
         )
         try:
             data = parse(turn(self.role, prompt))
-        except (ValueError, KeyError, RuntimeError, TimeoutError, subprocess.TimeoutExpired) as error:
+        except (
+            ValueError,
+            KeyError,
+            RuntimeError,
+            TimeoutError,
+            subprocess.TimeoutExpired,
+        ) as error:
             if self.report:
                 self.trace.record(error)
                 raise SummaryUnavailable from None
@@ -122,7 +128,10 @@ class Tools:
         request = self._validate(data)
         if self.report and request["action"] == "open" and remaining_opens == 0:
             self.finished = True
-            return dict(action="finish", answer="재열람 한도에 도달했습니다. 기존 조사와 열람 결과만 검토하세요.")
+            return dict(
+                action="finish",
+                answer="재열람 한도에 도달했습니다. 기존 조사와 열람 결과만 검토하세요.",
+            )
         self._check_repeat(request)
         request["plan"] = str(data.get("plan", ""))[:240]
         self.trace.stage = "hermes"
