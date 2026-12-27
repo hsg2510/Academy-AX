@@ -1,6 +1,6 @@
 # Academy-AX
 
-[개발자 코드 지도](docs/code-map.html) · 미커밋 파일을 포함한 로컬 코드의 기능별 호출 트리와 모듈 의존 관계에서 구현 코드, 상태 변화, 실패 처리와 테스트를 함께 읽을 수 있다. [자동 갱신 관리](scripts/code-map/README.md)
+[개발자 코드 지도](docs/code-map.html) · 미커밋 파일을 포함한 로컬 코드의 기능별 호출 트리와 모듈 의존 관계에서 구현 코드, 상태 변화, 실패 처리와 테스트를 함께 읽을 수 있다. QA 후 `python3 -B scripts/code-map/finish.py`로 [코드 지도 갱신](scripts/code-map/README.md)
 
 [업무 흐름도](docs/project-map.html) · 저장소에서 HTML을 브라우저로 열면 전체 구조와 업무별 처리 단계, 구현 파일, 설계와 명세를 확인할 수 있다.
 

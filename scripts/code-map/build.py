@@ -8,11 +8,9 @@ import re
 import os
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-# Isolated launchd process imports only the companion installed beside this file.
 sys.path.insert(0, str(HERE))
 import narrative
 import explain
@@ -23,17 +21,21 @@ ROOT = HERE.parents[1]
 TARGET = ROOT / "docs/code-map.html"
 
 
-def sandbox_snapshot(folder, revision):
+def sandbox_snapshot(path, revision, pins):
     manifest = HERE / "sandbox.json"
-    path = folder / (revision + ".json")
     for item in (manifest, path):
         if item.resolve() != item or not item.is_file() or item.stat().st_nlink != 1:
             raise ValueError("missing or linked code map input")
     expected = json.loads(manifest.read_text())
     data = path.read_bytes()
-    if expected != {"revision": revision, "sha256": hashlib.sha256(data).hexdigest()}:
+    if pins["revision"] != revision or hashlib.sha256(data).hexdigest() != pins["html"]:
+        raise ValueError("unapproved code map HTML")
+    payload = data.decode().split('<script type="application/x-map" id="data">', 1)[1]
+    embedded = json.loads(payload.split("</script>", 1)[0])
+    source = {**embedded["files"], **embedded["headings"]}
+    if expected != {"revision": revision, "sha256": revision} or version(source) != revision:
         raise ValueError("code map revision or source mismatch")
-    return json.loads(data)
+    return source
 
 
 def version(source):
@@ -44,8 +46,14 @@ def version(source):
 def inputs():
     paths = list((ROOT / "team").rglob("*.py"))
     roles = ["secretary", "product", "ux", "engineering", "research", "policy"]
-    paths += [ROOT / "team/roles" / (role + ".md") for role in roles]
-    paths += [ROOT / "team/roles/config.yaml", ROOT / "team/skills/ax-work/SKILL.md"]
+    materials = [ROOT / "team/roles" / (role + ".md") for role in roles]
+    materials += [ROOT / "team/roles/config.yaml", ROOT / "team/skills/ax-work/SKILL.md"]
+    for path in materials:
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            continue
+        paths.append(path)
     paths += list((ROOT / "docs/specs").glob("*.md"))
     for path in sorted(paths):
         name = path.relative_to(ROOT).as_posix()
@@ -71,7 +79,8 @@ def snapshot(revision):
     if ROOT == Path("/work/repo"):
         if not re.fullmatch("[a-f0-9]{64}", revision):
             raise ValueError("invalid map version")
-        return sandbox_snapshot(ROOT / ".ade/code-map", revision)
+        pins = json.loads((ROOT / "team/sandbox/map-pins.json").read_text())
+        return sandbox_snapshot(TARGET, revision, pins)
     return local_source()
 
 
@@ -145,7 +154,7 @@ class DirectCalls(ast.NodeVisitor):
         self.generic_visit(node)
 
 
-def index(snapshot, live=False, reports=None, entries=None):
+def index(snapshot, interactive=False, reports=None, entries=None):
     calls = {}
     files = {k: v for k, v in snapshot.items() if k.endswith(".py")}
     modules = {module(path): path for path in files}
@@ -154,7 +163,7 @@ def index(snapshot, live=False, reports=None, entries=None):
         tree = ast.parse(text, filename=path)
         definitions(tree.body, module(path), path, symbols)
         imports[path] = dependencies(tree, path, modules)
-        if live:
+        if interactive:
             DirectCalls(path, calls).visit(tree)
             if reports is not None:
                 narrative.analyze(path, text, tree, module(path), reports, entries)
@@ -163,7 +172,7 @@ def index(snapshot, live=False, reports=None, entries=None):
     imports.update({k: [] for k in materials})
     headings = {k: v for k, v in snapshot.items() if k.startswith("docs/specs/")}
     data = dict(files=files, symbols=symbols, imports=imports, headings=headings)
-    if live:
+    if interactive:
         data["calls"] = {
             caller: sorted(targets.intersection(symbols))
             for caller, targets in calls.items() if caller in symbols
@@ -171,7 +180,7 @@ def index(snapshot, live=False, reports=None, entries=None):
     return data
 
 
-def features(symbols, snapshot, unresolved):
+def features(symbols, snapshot, unresolved, catalog=None):
     specs = {
         key: [path, title]
         for path, text in snapshot.items() if path.startswith("docs/specs/")
@@ -179,66 +188,105 @@ def features(symbols, snapshot, unresolved):
     }
     seen = set()
     for group, title in (("core", "요청과 실행"), ("knowledge", "팀 지식"), ("special", "조사와 디자인")):
-        for item in json.loads((HERE / (group + ".json")).read_text()):
+        items = catalog[group] if catalog is not None else json.loads((HERE / (group + ".json")).read_text())
+        for item in items:
+            managed = item.get("managed") is True
+            if managed and not isinstance(item["spec"],str):
+                raise ValueError("invalid spec")
             for field in ("id", "title", "summary", "spec", "state", "failure"):
+                if managed and field == "spec" and not item[field]:
+                    continue
                 if not isinstance(item[field], str) or not item[field].strip():
                     raise ValueError("invalid feature " + field)
             for parent, *labels in item["nodes"]:
                 if type(parent) is not int or not all(isinstance(v, str) and v for v in labels):
                     raise ValueError("invalid feature node")
             key = item["id"]
-            if key in seen or not key.isalpha() or not item["nodes"] or not item["tests"]:
+            if key in seen or not key.isalpha() or not item["nodes"] or not isinstance(item["tests"], list) or (not managed and not item["tests"]):
                 raise ValueError(key)
             seen.add(key)
             if len({n[1] for n in item["nodes"]}) != len(item["nodes"]):
                 raise ValueError("duplicate node: " + key)
-            refs = [node[1] for node in item["nodes"]] + item["tests"]
-            missing = [ref for ref in refs if ref not in symbols]
-            if item["spec"] not in specs:
-                missing.append(item["spec"])
-            if missing:
-                unresolved.append(dict(title=item["title"], missing=missing))
-                continue
-            for resource in item.get("resources", []):
-                if resource not in snapshot or not resource.startswith("team/"):
-                    raise ValueError(resource)
             for i, (parent, ref, *rest) in enumerate(item["nodes"]):
-                if ref not in symbols or not (-int(i == 0) <= parent < i) or len(rest) not in (2, 3):
+                if not (-int(i == 0 or managed) <= parent < i) or len(rest) not in (2, 3):
                     raise ValueError((key, i, parent, ref))
             for test in item["tests"]:
-                if test not in symbols or not test.split(".")[-1].startswith("test_"):
+                if not isinstance(test, str) or not test.split(".")[-1].startswith("test_"):
                     raise ValueError(test)
-                path, line, _ = symbols[test]
-                if not snapshot[path].splitlines()[line-1].lstrip().startswith(("def ", "async def ")):
-                    raise ValueError(test)
-            yield dict(item, group=title, specInfo=specs[item["spec"]])
+                if test in symbols:
+                    path, line, _ = symbols[test]
+                    if not snapshot[path].splitlines()[line-1].lstrip().startswith(("def ", "async def ")):
+                        raise ValueError(test)
+            for resource in item.get("resources", []):
+                if not isinstance(resource, str) or not resource.startswith("team/") or ".." in Path(resource).parts:
+                    raise ValueError("invalid map resource")
+            resolved = resolve(item, symbols, specs, snapshot, unresolved)
+            if resolved:
+                yield dict(resolved, group=title, specInfo=specs.get(item["spec"]))
 
 
-def build(strict=True, requests=None, history=None):
-    revision = (HERE / "revision").read_text().strip()
-    source = snapshot(revision)
+def resolve(item, symbols, specs, source, unresolved):
+    """Keep present nodes and only edges whose two original endpoints exist."""
+    result = dict(item)
+    nodes, positions, missing = [], {}, []
+    for index, (parent, ref, *labels) in enumerate(item["nodes"]):
+        if ref not in symbols:
+            missing.append(ref)
+            continue
+        positions[index] = len(nodes)
+        if parent != -1 and parent not in positions:
+            labels = labels[:2] + ["상위 단계 미연결"]
+        nodes.append([positions.get(parent, -1), ref, *labels])
+    result["nodes"] = nodes
+    for field, available in (("tests", symbols), ("resources", source)):
+        if field in item:
+            result[field] = [ref for ref in item[field] if ref in available]
+            missing.extend(ref for ref in item[field] if ref not in available)
+    if item["spec"] and item["spec"] not in specs:
+        missing.append(item["spec"])
+        result["spec"] = ""
+    if missing:
+        unresolved.append(dict(id=item["id"], title=item["title"], missing=missing))
+        result["missing"] = missing
+    return result if nodes else None
+
+
+def build(strict=False, requests=None, history=None, catalog=None, result=None):
+    isolated = ROOT == Path("/work/repo")
+    source = snapshot((HERE / "revision").read_text().strip() if isolated else "")
     template = (HERE / "template.html").read_text()
-    live = "AX_LIVE_ID" in template
+    interactive = "AX_BUILD_ID" in template
     reports, entries = {}, {}
-    data = index(source, live, reports, entries)
+    data = index(source, interactive, reports, entries)
     data["revision"] = version(source)
     unresolved = []
-    data["features"] = list(features(data["symbols"], source, unresolved))
-    if live:
+    data["features"] = list(features(data["symbols"], source, unresolved, catalog))
+    if unresolved and (strict or isolated or not interactive):
+        raise ValueError("check map references: " + str(unresolved))
+    if interactive:
         remaining = flows.connect(data, entries, reports)
+        for flow in data["features"]:
+            expected = flow.pop("connections", None)
+            if strict and catalog is None and expected is not None and expected != flows.connections(flow):
+                raise ValueError("stale flow connections: " + flow["id"])
         narrative.enrich(data, reports, remaining)
         data["unresolved"] = unresolved
         work = changes.prepare(ROOT, data, index, history)
-        work.extend(explain.prepare(data, explain.location(ROOT)))
+        if strict and unresolved:
+            raise ValueError("comparison unavailable")
+        specs = {path: version((ROOT / path).read_text()) for path in data["headings"]} if not isolated else {}
+        work.extend(explain.prepare(data, explain.location(ROOT), specs))
         if requests is not None:
             requests.extend(work)
-    if not data["features"] or (unresolved and strict):
-        raise ValueError("check map references: " + str(unresolved))
+    if not interactive and not data["features"]:
+        raise ValueError("missing approved features")
+    if result is not None:
+        result.update(data)
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     if template.count("AX_DATA") != 1:
         raise ValueError("missing data slot")
     digest = hashlib.sha256((template + payload).encode()).hexdigest()
-    return template.replace("AX_LIVE_ID", digest[:32]).replace("AX_DATA", payload)
+    return template.replace("AX_BUILD_ID", digest[:32]).replace("AX_DATA", payload)
 
 
 def write_changed(path, text):
@@ -257,81 +305,13 @@ def write_changed(path, text):
     return True
 
 
-def signal(value):
-    write_changed(TARGET.with_suffix(".live.css"), ":root {\n    --ax-map: " + value + ";\n}\n")
-
-
 def publish(html, history=None):
-    marker = re.search(r'content="ax-([a-f0-9]{32})"', html)
-    if not marker:
-        raise ValueError("missing live version marker")
     changed = write_changed(TARGET, html)
     if history:
         file = changes.history_file(ROOT)
         file.parent.mkdir(exist_ok=True)
         write_changed(file, json.dumps(history, ensure_ascii=False, separators=(",", ":")))
-    signal("v" + marker[1])
     return changed
-
-
-def signature():
-    paths = list(inputs())
-    paths.extend(HERE / name for name in ("template.html", "core.json", "special.json", "knowledge.json"))
-    result = []
-    for path in paths:
-        info = path.lstat()
-        result.append((str(path), info.st_mtime_ns, info.st_ctime_ns, info.st_size, info.st_ino))
-    return result
-
-
-def outputs():
-    result = []
-    for path in (TARGET, TARGET.with_suffix(".live.css")):
-        try:
-            st = path.lstat()
-            result.append((st.st_ino, st.st_size, st.st_ctime_ns))
-        except FileNotFoundError:
-            result.append(None)
-    return result
-
-
-def observed(worker):
-    paths = signature()
-    paths.append(changes.head(ROOT))
-    if worker and worker.cache.is_file():
-        paths.append(worker.cache.stat().st_mtime_ns)
-    return paths
-
-
-def watch(interval, worker=None):
-    previous = pending = error = written = None
-    while True:
-        try:
-            current = observed(worker)
-            if current != pending:
-                pending = current
-            elif current != previous or error or outputs() != written:
-                requests, history = [], {}
-                html = build(strict=False, requests=requests, history=history)
-                if current == observed(worker):
-                    if publish(html, history) or error or previous is None:
-                        print(time.ctime(), "updated", TARGET, flush=True)
-                    previous, error, written = current, None, outputs()
-                    if worker:
-                        worker.submit(requests)
-            if worker and current == previous and not error:
-                worker.tick()
-        except Exception as exc:
-            message = f"{type(exc).__name__}: {exc}"
-            if error != message:
-                print(time.ctime(), message, file=sys.stderr, flush=True)
-                error = message
-                try:
-                    signal("error")
-                except (OSError, ValueError):
-                    pass
-            time.sleep(max(interval, 1))
-        time.sleep(interval)
 
 
 def check(html):
@@ -350,16 +330,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true")
-    mode.add_argument("--watch", type=Path)
-    parser.add_argument("--interval", type=float, default=1)
-    parser.add_argument("--ai", action="store_true")
+    mode.add_argument("--check-refs", action="store_true", help="Fail on unresolved catalog references without writing the map")
     args = parser.parse_args()
-    if args.watch:
-        ROOT = args.watch.resolve()
-        HERE = ROOT / "scripts/code-map"
-        TARGET = ROOT / "docs/code-map.html"
-        worker = explain.Worker(explain.location(ROOT)) if args.ai else None
-        watch(max(0.1, args.interval), worker)
+    if args.check_refs:
+        try:
+            build(strict=True)
+        except ValueError as error:
+            raise SystemExit(str(error)) from None
     elif args.check:
         check(build())
     else:

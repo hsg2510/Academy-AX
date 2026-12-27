@@ -46,12 +46,9 @@ def _read(root, name):
 PINS = json.loads(_read(Path(__file__).resolve().parent, "map-pins.json"))
 REVISION = REFERENCE = PINS["revision"]
 HTML = PINS["html"]
-BASELINE = f".ade/code-map/{REVISION}.json"
 
 
-def _reference(repo, page):
-    if repo == Path("/work/repo"):
-        return _read(repo, BASELINE)
+def _reference(page):
     # Extract only the reviewed snapshot. Do not walk the host tree or import its modules.
     payload = page.split('<script type="application/x-map" id="data">', 1)[1].split("</script>", 1)[0]
     data = json.loads(payload)
@@ -96,6 +93,6 @@ def attach(repo, files):
         raise MapPinsMismatch("missing or changed pins")
     inputs = {MAP: _read(repo, MAP)} if repo == Path("/work/repo") else _reviewed(repo)
     page = _verified(inputs.pop(MAP), HTML)
-    source = _verified(_reference(repo, page), REFERENCE)
+    _verified(_reference(page), REFERENCE)
     files.update({name: raw.decode() for name, raw in inputs.items()})
-    files.update({MAP: page, BASELINE: source})
+    files[MAP] = page

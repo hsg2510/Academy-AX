@@ -2,16 +2,40 @@
     {
         "id": "dispatch",
         "title": "Slack 요청 배정",
-        "summary": "비서가 받은 Message를 즉답과 대기열로 나누는 지점은 dispatch.dispatch다. 수신과 처리는 SQLite를 사이에 두고 분리된다.",
-        "state": "messages.ts로 중복 수신을 막는다. 즉답은 성공한 역할의 본문만 draft에 넣고 pending → done으로 바꾼다. 명령과 장기 작업은 pending → queued로 넘긴다.",
-        "failure": "분류 호출이나 응답 해석이 실패하면 직접 멘션을 사용한다. 지목도 없으면 발송 없이 failed로 기록한다. 개별 즉답 실패 시 담당 봇은 보류 안내만 보내며 다른 역할의 성공은 보존한다.",
-        "spec": "AX-HERMES-03",
+        "summary": "사용자가 Slack에 남긴 요청을 대화 맥락과 권한에 맞는 담당자에게 배정하고, 요청 성격에 따라 바로 답변하거나 장기 작업으로 맡길 수 있게 한다. Slack 이벤트에서 발신자와 메시지 형식을 확인하고 봇 자신의 메시지를 제외한 뒤 유효한 요청을 저널에 기록한다. 대기 중인 요청에서 명시적 명령을 확인하고, 역할 배정이 필요하면 같은 스레드의 이전 이력에서 철회된 내용을 제외해 담당 역할과 권한을 판단한다. 장기 작업은 대기열에 등록하고 즉답은 초안을 확정하거나 실패를 기록한다.",
+        "state": "slack.fleet.start · bots[role] = _Session(TEAM, CHANNEL, uid, SimpleNamespace(web_client=client))\ndispatch.dispatch · drafts[role] = section(role, answer, m.source)\ndispatch.history · prior.append( dict(request=text[:900], roles=[role for role, _ in responses(draft)],…\nwork.enqueue · messages 테이블에서 pending 상태를 queued 상태로 바꿉니다., jobs 테이블에 행을 기록합니다.\njournal.Journal.finish · messages 테이블에서 pending 상태를 done 상태로 바꿉니다.\njournal.Journal.failed · messages 테이블에서 pending 상태를 failed 상태로 바꿉니다.\n__main__.configure · values[key] = value, stage.write_text(json.dumps(values))\n__main__.main · target.write_text(draft)\nsetup.setup · server.timeout = 0.25\nslack.connect · socket.socket_mode_request_listeners.append(listener)",
+        "failure": "__main__.listen · ValueError(\"팀 토큰을 configure로 설정하세요.\") 예외를 발생시킵니다. Exception 예외를 잡습니다. print( m.ts, type(error).__name__, \"실패 또는 발송 불명. 스레드 확인 필요\", file=sys.stderr, ) 호출을 수행합니다.\nslack.fleet.start · ValueError(\"invalid tokens\") 예외를 발생시킵니다. Exception 예외를 잡습니다. listener.close() 호출을 수행합니다. 예외를 다시 전달합니다.\nslack._listener.process · Exception 예외를 잡습니다. print(\"Slack 수신 또는 확인 실패. 재전송을 기다립니다.\", file=sys.stderr) 호출을 수행합니다.\ndispatch.dispatch · Exception 예외를 잡습니다. print(m.ts, role, type(error).__name__, file=sys.stderr, flush=True) 호출을 수행합니다. Exception 예외를 잡습니다. j.failed(m) 호출을 수행합니다. 예외를 다시 전달합니다.\ndispatch.route · ValueError(\"invalid classifier\") 예외를 발생시킵니다. Exception 예외를 잡습니다.  예외를 다시 전달합니다.\nruntime.run · SummaryUnavailable 예외를 잡습니다. 반환값은 Result(tools.report, actions=tuple(tools.actions))입니다. Exception 예외를 잡습니다.  예외를 다시 전달합니다.\n__main__.configure · ValueError(\"토큰 형식을 확인하세요.\") 예외를 발생시킵니다.\njournal.Journal.context_scope · ValueError(\"다른 워크스페이스 또는 채널입니다\") 예외를 발생시킵니다.\njournal.evidence.snapshot · ValueError(\"잘못된 내보내기 경로\") 예외를 발생시킵니다.\nsetup.setup · ValueError(\"이미 등록된 토큰이 있습니다.\") 예외를 발생시킵니다.\nslack.backfill · ValueError(\"expected event_callback array\") 예외를 발생시킵니다.\nslack.connect · ValueError(\"Slack 팀 ID와 공개 채널 ID를 확인하세요.\") 예외를 발생시킵니다. ValueError(\"Slack 앱 토큰과 봇 토큰을 확인하세요.\") 예외를 발생시킵니다. ValueError(\"invalid Slack URL\") 예외를 발생시킵니다.",
+        "spec": "",
         "tests": [
-            "test_delivery.Quick.test_success_survives_sibling_failure",
-            "test_delivery.Quick.test_legacy_failure_not_shared",
             "test_team.Delivery.test_failure",
             "test_team.Delivery.test_draft",
-            "slack.test_slack.SlackTest.test_ack_after_storage"
+            "slack.test_slack.SlackTest.test_ack_after_storage",
+            "design.test_flow.Flow.test_AX_FIG_01_explicit",
+            "design.test_flow.Flow.test_AX_FIG_01_no_implicit_writes",
+            "design.test_flow.Flow.test_AX_FIG_04_uncertain",
+            "hermes_smoke.Native.test_actual_hermes",
+            "hermes_smoke.Native.test_subscription",
+            "test_budget.Times.test_role_deadlines",
+            "test_flow.Flow.test_commands",
+            "test_flow.Flow.test_private",
+            "test_flow.Flow.test_submit",
+            "test_linked.Linked.test_explicit",
+            "test_linked.Linked.test_recovery",
+            "test_runtime.Runtime.test_assistant_can_use_scoped_apps",
+            "test_runtime.Runtime.test_delivery",
+            "test_runtime.Runtime.test_denied",
+            "test_runtime.Runtime.test_explicit_deep",
+            "test_runtime.Runtime.test_loop",
+            "test_runtime.Runtime.test_no_upload",
+            "test_runtime.Runtime.test_retest_after_change",
+            "test_runtime.Runtime.test_route_samples",
+            "test_runtime.Runtime.test_scope",
+            "test_runtime.Runtime.test_tool_request",
+            "test_runtime.Runtime.test_untrusted_tag",
+            "test_team.Bots.test_dispatch",
+            "test_team.Regression.test_independent",
+            "test_team.Routing.test_roles",
+            "test_team.Routing.test_silence"
         ],
         "nodes": [
             [
@@ -112,19 +136,146 @@
                 "상위 예외가 발생하면 pending만 failed로 전환한다. 발송 예외는 별도로 처리한다.",
                 "예외"
             ]
+        ],
+        "connections": [
+            {
+                "symbol": "__main__.configure",
+                "parent": "__main__.listen",
+                "relation": "업무 연관 · Slack 인증 설정"
+            },
+            {
+                "symbol": "__main__.main",
+                "parent": "__main__.listen",
+                "relation": "호출자 · 실행 명령 해석"
+            },
+            {
+                "symbol": "__main__.parse",
+                "parent": "__main__.main",
+                "relation": "직접 호출 · 실행 명령 해석"
+            },
+            {
+                "symbol": "commands.add_parsers",
+                "parent": "__main__.parse",
+                "relation": "직접 호출 · 실행 명령 해석"
+            },
+            {
+                "symbol": "contracts.Message.source",
+                "parent": "slack._message",
+                "relation": "업무 연관 · 메시지 원문 복원"
+            },
+            {
+                "symbol": "journal.Journal.archive",
+                "parent": "journal.Journal.receive",
+                "relation": "업무 연관 · 과거 메시지 복원"
+            },
+            {
+                "symbol": "journal.Journal.context",
+                "parent": "dispatch.history",
+                "relation": "업무 연관 · 대화 맥락과 출처 구성"
+            },
+            {
+                "symbol": "journal.Journal.context_scope",
+                "parent": "journal.Journal.finish",
+                "relation": "직접 호출 · 대화 맥락과 출처 구성"
+            },
+            {
+                "symbol": "journal.Journal.message",
+                "parent": "journal.Journal.pending",
+                "relation": "직접 호출 · 메시지 원문 복원"
+            },
+            {
+                "symbol": "journal.Journal.thread_diagnostics",
+                "parent": "journal.Journal.context_scope",
+                "relation": "호출자 · 대화 맥락과 출처 구성"
+            },
+            {
+                "symbol": "journal.diagnostics",
+                "parent": "journal.Journal.thread_diagnostics",
+                "relation": "직접 호출 · 대화 맥락과 출처 구성"
+            },
+            {
+                "symbol": "journal.evidence.build_context",
+                "parent": "journal.Journal.context",
+                "relation": "직접 호출 · 대화 맥락과 출처 구성"
+            },
+            {
+                "symbol": "journal.evidence.label",
+                "parent": "dispatch.history",
+                "relation": "업무 연관 · 대화 맥락과 출처 구성"
+            },
+            {
+                "symbol": "journal.evidence.snapshot",
+                "parent": "dispatch.history",
+                "relation": "업무 연관 · 대화 맥락과 출처 구성"
+            },
+            {
+                "symbol": "setup.setup",
+                "parent": "__main__.listen",
+                "relation": "업무 연관 · Slack 인증 설정"
+            },
+            {
+                "symbol": "slack.backfill",
+                "parent": "__main__.main",
+                "relation": "직접 호출 · 과거 메시지 복원"
+            },
+            {
+                "symbol": "slack.connect",
+                "parent": "slack.fleet.start",
+                "relation": "직접 호출 · 봇 연결과 종료"
+            },
+            {
+                "symbol": "slack.fleet.Fleet.close",
+                "parent": "slack.fleet.start",
+                "relation": "업무 연관 · 봇 연결과 종료"
+            }
+        ],
+        "designSummary": "비서가 받은 Message를 즉답과 대기열로 나누는 지점은 dispatch.dispatch다. 수신과 처리는 SQLite를 사이에 두고 분리된다.",
+        "managed": true,
+        "inferredTests": [
+            "design.test_flow.Flow.test_AX_FIG_01_explicit",
+            "design.test_flow.Flow.test_AX_FIG_01_no_implicit_writes",
+            "design.test_flow.Flow.test_AX_FIG_04_uncertain",
+            "hermes_smoke.Native.test_actual_hermes",
+            "hermes_smoke.Native.test_subscription",
+            "test_budget.Times.test_role_deadlines",
+            "test_flow.Flow.test_commands",
+            "test_flow.Flow.test_private",
+            "test_flow.Flow.test_submit",
+            "test_linked.Linked.test_explicit",
+            "test_linked.Linked.test_recovery",
+            "test_runtime.Runtime.test_assistant_can_use_scoped_apps",
+            "test_runtime.Runtime.test_delivery",
+            "test_runtime.Runtime.test_denied",
+            "test_runtime.Runtime.test_explicit_deep",
+            "test_runtime.Runtime.test_loop",
+            "test_runtime.Runtime.test_no_upload",
+            "test_runtime.Runtime.test_retest_after_change",
+            "test_runtime.Runtime.test_route_samples",
+            "test_runtime.Runtime.test_scope",
+            "test_runtime.Runtime.test_tool_request",
+            "test_runtime.Runtime.test_untrusted_tag",
+            "test_team.Bots.test_dispatch",
+            "test_team.Regression.test_independent",
+            "test_team.Routing.test_roles",
+            "test_team.Routing.test_silence"
         ]
     },
     {
         "id": "queue",
         "title": "대기열과 실패 격리",
-        "summary": "주 스레드가 jobs를 쓰고 소비 스레드가 messages와 조인해 꺼낸다. 일반 작업과 Figma 작업의 진입점이 갈라진다.",
-        "state": "messages와 jobs를 ts로 연결한다. queued 작업은 처리 후 done으로 바뀐다. 완료 전 빠져나온 예외는 held로 격리하고 held_jobs에 예외 유형을 남긴다.",
-        "failure": "일반 명령에서 처리한 오류는 보류 안내와 빈 초안으로 종료한다. 미처리 예외로 격리한 held 작업은 소비 루프와 retry에서 제외한다. 발신 오류가 나도 done을 되돌리지 않는다.",
-        "spec": "AX-HERMES-04",
+        "summary": "시간이 걸리는 요청을 별도로 처리해 다른 요청이 밀리는 일을 줄이고, 실패한 작업은 보류했다가 다시 시도할 수 있게 한다. 요청을 대화 범위와 함께 대기열에 등록하면 별도 스레드가 대기 중인 작업을 조회하고 발신 가능 여부와 현재 상태를 확인한다. 디자인 작업은 전용 처리 경로로 넘기고, 일반 작업과 조사는 저장된 준비 결과가 있으면 재사용하며 없으면 담당 역할별로 실행해 결과를 저장한다. 처리 중 발생한 예외는 해당 작업 단위로 다룬다.",
+        "state": "work.enqueue · messages 테이블에서 pending 상태를 queued 상태로 바꿉니다., jobs 테이블에 행을 기록합니다.\nwork.handle · messages 테이블에서 queued 상태를 done 상태로 바꿉니다.\njobs._perform · results[role] = dict(error=\"MissingPublicSubject\"), results[role] = asdict(result), results[role] = dict( error=getattr(error, \"stage\", type(error).__name__), actions=t…\njobs._save · runs 테이블에 행을 기록합니다.\njournal.Journal.retry · messages 테이블에서 failed 상태를 pending 상태로 바꿉니다.",
+        "failure": "work.consume · Exception 예외를 잡습니다. print(\"작업 처리 또는 발송 확인 필요\", type(e).__name__, file=sys.stderr, flush=True) 호출을 수행합니다.\nwork.handle · Exception 예외를 잡습니다. stage = getattr(err, \"stage\", type(err).__name__) 구문으로 값을 설정합니다.\njobs._perform · Exception 예외를 잡습니다. trace.record(error) 호출을 수행합니다.\nwork.execute · ValueError 예외를 잡습니다. 반환값은 ( \"secretary\", \"대상 ID와 검토 순서를 확인하세요. 검토 후 승인, 승인 후 대체가 가능합니다.\", )입니다.",
+        "spec": "",
         "tests": [
-            "test_delivery.Queue.test_failure_does_not_block_next_job",
-            "test_delivery.Queue.test_failed_digest_does_not_become_draft",
-            "test_delivery.Queue.test_post_error_does_not_reopen_a_completed_job"
+            "design.test_flow.Flow.test_AX_FIG_01_actual_router",
+            "design.test_flow.Flow.test_AX_FIG_04_uncertain",
+            "test_flow.Flow.test_commands",
+            "test_linked.Linked.test_explicit",
+            "test_linked.Linked.test_recovery",
+            "test_runtime.Runtime.test_delivery",
+            "test_runtime.Runtime.test_explicit_deep",
+            "test_runtime.Runtime.test_no_upload"
         ],
         "nodes": [
             [
@@ -159,80 +310,93 @@
                 "현재 메시지가 queued인지 다시 확인한다. 실행 중 전파된 예외를 잡아 보류 처리를 요청한 뒤 다시 던진다."
             ],
             [
-                4,
-                "work._handle_queued",
-                "작업별 분기",
-                "작업 종류와 업로드 콜백 유무로 경로를 정한다. 일반 명령은 queued → done 전환에 성공한 뒤에만 발신한다."
-            ],
-            [
-                5,
+                -1,
                 "design.design.deliver",
                 "디자인 전용",
                 "전용 Figma 작성과 전달을 수행한다. 여기서 전파되는 예외는 handle의 보류 처리 대상으로 돌아간다.",
-                "design"
+                "상위 단계 미연결"
             ],
             [
-                5,
+                -1,
                 "jobs.deliver",
                 "일반 작업과 조사",
                 "실행 준비, 영속화, 발송을 구분한다. deep은 upload 콜백이 있어야 이 경로를 탄다.",
-                "agent / deep + upload"
+                "상위 단계 미연결"
             ],
             [
-                7,
+                6,
                 "jobs._prepare",
                 "준비 결과 재사용",
                 "agent는 저장된 결과가 없을 때만 실행한다. deep은 기존 검토 원문이 있는지 먼저 본다."
             ],
             [
-                8,
+                7,
                 "jobs._load",
                 "결과 조회",
                 "runs.results의 JSON을 복원하거나 None을 반환한다.",
                 "agent"
             ],
             [
-                8,
+                7,
                 "jobs._perform",
                 "담당자별 실행",
                 "역할별 결과 또는 실패 단계를 담은 사전을 만든다.",
                 "캐시 미스"
             ],
-            [8, "jobs._save", "준비 결과 저장", "ts별 최초 결과를 prepared 상태로 저장한다."],
+            [7, "jobs._save", "준비 결과 저장", "ts별 최초 결과를 prepared 상태로 저장한다."],
             [
-                8,
-                "jobs.deep_report",
-                "심층 조사 재사용",
-                "이전에 저장한 검토본이 있으면 반환한다. 없으면 조사 결과를 Ledger에 등록하고 읽어 온다.",
-                "deep"
-            ],
-            [
-                5,
+                -1,
                 "work.execute",
                 "명령 처리",
                 "승인, 브리핑, 등록, 요약 등을 처리한다. 성공한 deep과 digest의 본문만 초안으로 저장할 수 있다.",
-                "나머지 명령"
-            ],
-            [
-                4,
-                "journal.Journal.hold",
-                "미완료 작업 격리",
-                "아직 queued인 행만 held로 바꾸고 같은 트랜잭션에 예외 클래스명을 기록한다. 이미 done인 행은 건드리지 않는다.",
-                "미처리 예외"
+                "상위 단계 미연결"
             ]
+        ],
+        "connections": [
+            {
+                "symbol": "journal.Journal.retry",
+                "parent": null,
+                "relation": "업무 연관 · 보류 작업 재시도"
+            },
+            {
+                "symbol": "journal.Journal.transaction",
+                "parent": "work.enqueue",
+                "relation": "업무 연관 · 대기열 일괄 기록"
+            }
+        ],
+        "designSummary": "주 스레드가 jobs를 쓰고 소비 스레드가 messages와 조인해 꺼낸다. 일반 작업과 Figma 작업의 진입점이 갈라진다.",
+        "managed": true,
+        "inferredTests": [
+            "design.test_flow.Flow.test_AX_FIG_01_actual_router",
+            "design.test_flow.Flow.test_AX_FIG_04_uncertain",
+            "test_flow.Flow.test_commands",
+            "test_linked.Linked.test_explicit",
+            "test_linked.Linked.test_recovery",
+            "test_runtime.Runtime.test_delivery",
+            "test_runtime.Runtime.test_explicit_deep",
+            "test_runtime.Runtime.test_no_upload"
         ]
     },
     {
         "id": "runtime",
         "title": "에이전트 실행 루프",
-        "summary": "일반 업무는 session.converse가 Hermes에 대화 진행을 맡긴다. 부모 프로세스는 모델 결정과 도구 실행을 검증하고 완료된 초안을 다시 검토한다.",
+        "summary": "사용자가 맡긴 업무에 대해 담당 역할에 맞는 자료를 참고하고, 필요한 도구의 실행 결과를 반영한 답변을 받을 수 있게 한다. 역할별 작업을 받아 실행 시간 한도를 설정하고, 대화와 연결된 자료에서 철회된 내용을 제외한 뒤 관련도와 우선순위에 따라 참고 자료를 구성한다. 실행 방식에 따라 즉답을 생성하거나 Hermes 세션에서 도구 요청과 결과 확인을 반복한다. 도구 요청은 남은 시간과 중복 여부 등을 검사하며, 독립 검토가 필요한 경우 답변이나 개발 변경안을 검토 모델에 넘긴다.",
         "state": "업무마다 Tools를 하나 만든다. decide가 pending을 설정하고 execute가 요청을 대조해 지운다. observations는 독립 검토 자료가 되며 finished와 pending이 완료 조건이다.",
         "failure": "완료 신호가 없거나 미처리 요청이 남으면 검토를 중단한다. 조사 본문 완성 후 요약만 실패하면 본문을 보존한다. 그 외 오류는 보고서가 없으면 호출자에게 전달한다.",
         "spec": "AX-HERMES-02",
         "tests": [
             "hermes_smoke.Native.test_actual_hermes",
             "test_runtime.Runtime.test_loop",
-            "test_runtime.Runtime.test_denied"
+            "test_runtime.Runtime.test_denied",
+            "hermes_smoke.Native.test_subscription",
+            "test_budget.Times.test_claude_and_delegation",
+            "test_budget.Times.test_codex",
+            "test_budget.Times.test_report_is_only_extra_for_research",
+            "test_budget.Times.test_role_deadlines",
+            "test_budget.Times.test_web_search_limit",
+            "test_runtime.Runtime.test_assistant_can_use_scoped_apps",
+            "test_runtime.Runtime.test_retest_after_change",
+            "test_runtime.Runtime.test_tool_request"
         ],
         "nodes": [
             [
@@ -314,12 +478,76 @@
                 "검토용 모델",
                 "도구 없이 누락과 출처를 점검한다. 조사 본문과 격리 명령 종료 상태는 검토 뒤 코드에서 추가한다."
             ]
+        ],
+        "connections": [
+            {
+                "symbol": "__main__.ask",
+                "parent": "runtime.run",
+                "relation": "업무 연관 · 로컬 질문 실행"
+            },
+            {
+                "symbol": "attention.Context.diagnostics",
+                "parent": "attention.Context.initial",
+                "relation": "업무 연관 · 참고 자료 정렬과 분할"
+            },
+            {
+                "symbol": "attention.pages.pack",
+                "parent": "attention.Context.initial",
+                "relation": "직접 호출 · 참고 자료 정렬과 분할"
+            },
+            {
+                "symbol": "attention.pages.read_page",
+                "parent": "attention.Context.initial",
+                "relation": "업무 연관 · 참고 자료 정렬과 분할"
+            },
+            {
+                "symbol": "attention.ranking.rank",
+                "parent": "attention.Context.initial",
+                "relation": "직접 호출 · 참고 자료 정렬과 분할"
+            },
+            {
+                "symbol": "budget.budget",
+                "parent": "budget.task",
+                "relation": "직접 호출 · 실행 시간 제한"
+            },
+            {
+                "symbol": "budget.check_deadline",
+                "parent": "runtime.Tools.decide",
+                "relation": "직접 호출 · 실행 시간 제한"
+            },
+            {
+                "symbol": "budget.remaining",
+                "parent": "session.converse",
+                "relation": "직접 호출 · 실행 시간 제한"
+            },
+            {
+                "symbol": "runtime.RunTrace.record",
+                "parent": "runtime._drive",
+                "relation": "업무 연관 · 실행 오류 기록"
+            },
+            {
+                "symbol": "runtime.shared",
+                "parent": "attention.Context.initial",
+                "relation": "업무 연관 · 공유 맥락 정리"
+            }
+        ],
+        "designSummary": "일반 업무는 session.converse가 Hermes에 대화 진행을 맡긴다. 부모 프로세스는 모델 결정과 도구 실행을 검증하고 완료된 초안을 다시 검토한다.",
+        "inferredTests": [
+            "hermes_smoke.Native.test_subscription",
+            "test_budget.Times.test_claude_and_delegation",
+            "test_budget.Times.test_codex",
+            "test_budget.Times.test_report_is_only_extra_for_research",
+            "test_budget.Times.test_role_deadlines",
+            "test_budget.Times.test_web_search_limit",
+            "test_runtime.Runtime.test_assistant_can_use_scoped_apps",
+            "test_runtime.Runtime.test_retest_after_change",
+            "test_runtime.Runtime.test_tool_request"
         ]
     },
     {
         "id": "session",
         "title": "Hermes 대화와 도구",
-        "summary": "Hermes 자식 프로세스와 팀 실행기 사이에 전용 소켓을 연다. model은 행동 요청, tool은 실행 결과, answer는 대화 종료를 나타낸다.",
+        "summary": "Hermes가 대화 도중 필요한 도구를 요청하고 실행 결과를 다음 판단에 반영하면서 사용자의 질문에 답할 수 있게 한다. 부모 프로세스가 통신 채널을 만들고 Hermes를 자식 프로세스로 시작하면, Hermes는 대화를 진행하며 다음 행동의 결정이나 도구 실행을 부모에게 요청한다. 부모는 남은 시간과 요청 형식, 중복 여부, 사용 한도를 확인해 행동을 결정하고 도구 실행 결과를 통신 채널로 돌려준다. Hermes는 받은 결과를 바탕으로 대화를 이어간다.",
         "state": "Hermes는 메시지와 tool_call_id를 관리한다. 부모의 Tools는 승인 대기 중인 요청 하나와 실행 기록을 유지한다. 소켓에는 JSON 데이터만 오간다.",
         "failure": "메시지 크기는 16 MiB로 제한한다. 알 수 없는 이벤트나 끊긴 연결, 비정상 종료는 실패로 처리하고 남은 프로세스는 종료한다.",
         "spec": "AX-HERMES-02",
@@ -407,19 +635,36 @@
                 "부모가 기억한 요청과 대조한 뒤 실제 도구 결과를 반환한다.",
                 "tool"
             ]
-        ]
+        ],
+        "connections": [
+            {
+                "symbol": "session.receive",
+                "parent": "session._serve",
+                "relation": "직접 호출 · 대화 메시지 송수신"
+            },
+            {
+                "symbol": "session.send",
+                "parent": "session._serve",
+                "relation": "직접 호출 · 대화 메시지 송수신"
+            }
+        ],
+        "designSummary": "Hermes 자식 프로세스와 팀 실행기 사이에 전용 소켓을 연다. model은 행동 요청, tool은 실행 결과, answer는 대화 종료를 나타낸다."
     },
     {
         "id": "roles",
         "title": "Hermes 역할 설정",
-        "summary": "역할 문서와 공통 정책으로 SOUL.md를 구성한다. 일반 업무는 AX 도구 7개, 분류·즉답·검토는 도구 0개로 시작한다.",
+        "summary": "사용자가 지정한 역할에 맞춰 Hermes가 일관된 지침과 허용된 도구를 사용하고, 다른 역할의 설정이 섞이는 일을 줄인다. 대화를 시작할 때 역할별 임시 홈을 만들고 설정 경로의 심볼릭 링크 여부를 확인한 뒤 역할의 정체성과 지침을 담은 파일을 설치한다. Hermes는 실행 모드에 맞춰 에이전트를 구성하고 스킬을 확인하며 도구와 미들웨어를 등록한다. 등록 과정에서 이름이 충돌하거나 실제 도구 구성이 허용 목록과 일치하지 않으면 오류를 낸다.",
         "state": "기본 역할 홈은 profiles.initialize가 준비한다. 대화 세션은 임시 폴더에 같은 역할 설정과 ax-work 스킬을 설치하고 종료 후 폐기한다.",
         "failure": "역할 홈 경로가 링크로 바뀌었거나 도구 이름이 중복되거나 예상 목록이 다르면 중단한다. 업무용 스킬을 읽을 수 없어도 대화를 시작하지 않는다.",
         "spec": "AX-HERMES-01",
         "tests": [
             "test_hermes.Homes.test_settings",
             "test_hermes.Guards.test_exact_tools",
-            "test_hermes.Guards.test_collision"
+            "test_hermes.Guards.test_collision",
+            "hermes_smoke.Native.test_subscription",
+            "test_hermes.Homes.test_linked_profile_rejected",
+            "test_hermes.Homes.test_linked_state_rejected",
+            "test_team.Isolation.test_clean"
         ],
         "nodes": [
             [
@@ -484,19 +729,36 @@
             "team/roles/research.md",
             "team/roles/product.md",
             "team/roles/ux.md"
+        ],
+        "connections": [
+            {
+                "symbol": "profiles.initialize",
+                "parent": "profiles.install_role",
+                "relation": "호출자 · 역할 환경 초기화"
+            }
+        ],
+        "designSummary": "역할 문서와 공통 정책으로 SOUL.md를 구성한다. 일반 업무는 AX 도구 7개, 분류·즉답·검토는 도구 0개로 시작한다.",
+        "inferredTests": [
+            "hermes_smoke.Native.test_subscription",
+            "test_hermes.Homes.test_linked_profile_rejected",
+            "test_hermes.Homes.test_linked_state_rejected",
+            "test_team.Isolation.test_clean"
         ]
     },
     {
         "id": "guards",
         "title": "도구 승인과 제한",
-        "summary": "모델이 제안한 행동을 부모가 검증한다. Hermes가 전달한 인자가 승인한 내용과 같을 때만 도구를 실행한다.",
+        "summary": "모델이 요청한 도구를 허용된 범위에서만 실행해 불필요한 반복이나 잘못된 자료 접근을 막습니다. 모델 응답에서 실행할 작업과 인자를 읽고 허용된 작업인지, 필수 항목이 있는지, 같은 요청을 반복했는지 확인합니다. 실제 호출이 승인된 요청과 일치하고 제한 시간과 사용 한도 안에 있으면 해당 도구로 넘깁니다. 공개 조사 요청은 웹에서 근거를 수집하는 절차로 전달합니다.",
         "state": "한 작업의 도구 호출은 최대 10회다. shell 7회, delegate 2회, web 1회, open 2회까지 허용한다. actions는 시도를, observations는 반환된 결과를 남긴다.",
         "failure": "처리 중 새 결정, 임의 필드, 잘못된 타입, 연속된 동일 명령을 거부한다. 허용된 공개 조사에서 문자열 query가 들어오면 버리고 사용자 요청에서 정한 topic만 쓴다.",
         "spec": "AX-HERMES-08",
         "tests": [
             "test_hermes.Guards.test_strict_arguments",
             "test_hermes.Guards.test_web_query_never_overrides_topic",
-            "test_hermes.Guards.test_research_threshold_checks_web_arguments"
+            "test_hermes.Guards.test_research_threshold_checks_web_arguments",
+            "inquiry.test_inquiry.Inquiry.test_evidence",
+            "inquiry.test_inquiry.Inquiry.test_partial_fallback",
+            "inquiry.test_inquiry.Inquiry.test_workflow"
         ],
         "nodes": [
             [-1, "session._serve", "요청 수신", "Hermes가 보내는 이벤트 종류로 콜백을 구분한다."],
@@ -563,19 +825,38 @@
                 "기록된 URL을 대상으로 텍스트 형식을 확인하고 최대 10,000자를 반환한다.",
                 "open"
             ]
+        ],
+        "connections": [
+            {
+                "symbol": "attention.Context.app",
+                "parent": "attention.Context.search",
+                "relation": "업무 연관 · 허용된 자료 읽기"
+            },
+            {
+                "symbol": "attention.Context.read",
+                "parent": "attention.Context.search",
+                "relation": "업무 연관 · 허용된 자료 읽기"
+            }
+        ],
+        "designSummary": "모델이 제안한 행동을 부모가 검증한다. Hermes가 전달한 인자가 승인한 내용과 같을 때만 도구를 실행한다.",
+        "inferredTests": [
+            "inquiry.test_inquiry.Inquiry.test_evidence",
+            "inquiry.test_inquiry.Inquiry.test_partial_fallback",
+            "inquiry.test_inquiry.Inquiry.test_workflow"
         ]
     },
     {
         "id": "provider",
         "title": "모델 선택과 검토",
-        "summary": "Provider.turn은 행동 결정용 호출이고 Provider.__call__은 즉답·자문·검토용 호출이다. 같은 역할이라도 경로가 다르다.",
+        "summary": "사용자가 맡긴 작업의 역할과 검토 목적에 맞게 모델을 구분해 사용할 수 있도록 한다. 요청별로 모델 제공자를 구성하면서 설정 파일의 소유자와 심볼릭 링크 여부를 확인한다. 다음 행동을 결정할 때는 설정에 따라 구독 모델이나 개발 전용 모델에 요청을 넘긴다. 도구 없이 검토할 때는 별도 경로로 모델을 호출하며, 단발 실행에서는 역할에 맞는 환경을 구성하고 시간 초과와 응답 형식 오류를 확인한다.",
         "state": "요청자의 소유자 설정을 Provider 생성 시 확인한다. 업무 대화는 역할 지침을 적용한 Hermes 메시지를 전달하고 단발 호출은 별도로 역할 지침을 적용한다.",
         "failure": "소유자 설정, 모델 세션, 반환 모델과 종료 코드를 확인한다. Claude 오류가 나도 같은 요청을 다른 모델에 다시 보내지 않는다.",
         "spec": "AX-RUN-04",
         "tests": [
             "test_runtime.Runtime.test_provider_scope",
             "test_runtime.Runtime.test_model",
-            "hermes_smoke.Native.test_subscription"
+            "hermes_smoke.Native.test_subscription",
+            "test_budget.Times.test_claude_and_delegation"
         ],
         "nodes": [
             [
@@ -644,12 +925,31 @@
                 "AX_CHANNEL이 없으면 Workflow 없이 실행한다. 구독 경로는 subscription 미들웨어를 사용한다.",
                 "자식 프로세스"
             ]
-        ]
+        ],
+        "connections": [
+            {
+                "symbol": "invoke.subscription",
+                "parent": "codex.complete",
+                "relation": "호출자 · 모델별 실행 환경"
+            },
+            {
+                "symbol": "model.Hermes.environment",
+                "parent": "model.Hermes.__call__",
+                "relation": "직접 호출 · 모델별 실행 환경"
+            },
+            {
+                "symbol": "model.Subscription.environment",
+                "parent": "model.Hermes.__call__",
+                "relation": "업무 연관 · 모델별 실행 환경"
+            }
+        ],
+        "designSummary": "Provider.turn은 행동 결정용 호출이고 Provider.__call__은 즉답·자문·검토용 호출이다. 같은 역할이라도 경로가 다르다.",
+        "inferredTests": ["test_budget.Times.test_claude_and_delegation"]
     },
     {
         "id": "sandbox",
         "title": "격리 실행과 패치",
-        "summary": "Hermes의 shell 요청을 Docker 사본에서 실행한다. Engineering은 team 구현과 테스트, 검증 자료를 받고 허용된 소스 변경만 패치로 반환한다.",
+        "summary": "원본 프로젝트를 건드리지 않고 개발 사본에서 명령을 실행해 변경안을 검토할 수 있도록 합니다. 승인된 요청과 실제 명령을 대조하고 실행 횟수를 확인합니다. 복사할 소스와 검증 자료를 선별해 격리된 컨테이너에 작업 공간을 마련하고 명령을 실행합니다. 검토 단계에서는 실행 전후의 파일을 비교해 변경 범위와 분량을 검사하고 검증 자료를 제외한 패치를 검토에 넘깁니다.",
         "state": "작업별 Sandbox가 첫 명령에서 시작된다. before는 허용 소스만 보존한다. 검증 전용 자료는 비교 대상에서 제외하며 ExitStack 종료 시 컨테이너를 제거한다.",
         "failure": "이미지나 사본 준비 실패 시 호스트 실행으로 우회하지 않는다. 명령의 비정상 종료는 관찰값으로 돌려주고 Docker 실행 예외는 컨테이너를 정리한 뒤 전달한다.",
         "spec": "AX-HERMES-06",
@@ -658,7 +958,12 @@
             "sandbox.test_project.Project.test_validation_excluded_from_patch",
             "sandbox.test_project.MapInputs.test_full_project",
             "sandbox.test_project.MapInputs.test_tampering",
-            "sandbox.test_sandbox.Safety.test_cli_failure_and_close"
+            "sandbox.test_sandbox.Safety.test_cli_failure_and_close",
+            "sandbox.test_sandbox.Safety.test_change_policy",
+            "sandbox.test_sandbox.Safety.test_policy",
+            "sandbox.test_sandbox.Safety.test_snapshot",
+            "sandbox.test_sandbox.Safety.test_untrusted_source",
+            "test_budget.Times.test_workspace"
         ],
         "nodes": [
             [
@@ -747,12 +1052,32 @@
                 "변경 범위 검증",
                 "전후 파일의 경로와 내용을 검증하고 크기 제한 안에서 unified diff를 만든다."
             ]
+        ],
+        "connections": [
+            {
+                "symbol": "sandbox.Sandbox.close",
+                "parent": "sandbox.Sandbox.__enter__",
+                "relation": "직접 호출 · 실행 결과 수집과 종료"
+            },
+            {
+                "symbol": "sandbox.capture",
+                "parent": "sandbox.Sandbox.run",
+                "relation": "업무 연관 · 실행 결과 수집과 종료"
+            }
+        ],
+        "designSummary": "Hermes의 shell 요청을 Docker 사본에서 실행한다. Engineering은 team 구현과 테스트, 검증 자료를 받고 허용된 소스 변경만 패치로 반환한다.",
+        "inferredTests": [
+            "sandbox.test_sandbox.Safety.test_change_policy",
+            "sandbox.test_sandbox.Safety.test_policy",
+            "sandbox.test_sandbox.Safety.test_snapshot",
+            "sandbox.test_sandbox.Safety.test_untrusted_source",
+            "test_budget.Times.test_workspace"
         ]
     },
     {
         "id": "validation",
         "title": "격리 사본 검증",
-        "summary": "Engineering 사본에는 승인된 ZIP에서 검증한 지도를 제공한다. 로컬 지도는 저장할 때마다 독립적으로 갱신된다.",
+        "summary": "격리된 개발 사본에서 전체 ADE 검사를 수행할 수 있도록 소스와 검증 자료의 범위와 무결성을 확인합니다. 프로젝트를 탐색해 허용된 경로와 확장자의 파일을 고르고 링크 여부와 파일 크기, 민감한 정보가 포함됐는지 검사합니다. 코드 지도 자료는 승인된 압축 파일의 구성과 해시를 기준값과 대조합니다. 기준값이 일치하지 않으면 오류를 내고, 검증을 통과한 자료로 검사 입력을 복원해 사본에 포함합니다.",
         "state": "검증 사본에는 지도 HTML과 .ade/code-map 아래의 입력 JSON이 포함된다. 변경안을 비교할 때는 허용된 소스 파일만 남긴다.",
         "failure": "HTML이나 입력 내용이 승인된 해시와 다르거나 검증 파일이 빠지면 사본 준비를 중단한다. 코드 지도와 입력은 각각 768 KiB, 전체 사본은 2 MiB 이내로 제한한다.",
         "spec": "AX-HERMES-07",
@@ -761,7 +1086,9 @@
             "sandbox.test_project.MapInputs.test_missing_pins",
             "sandbox.test_project.MapInputs.test_changed_html_not_allowed",
             "sandbox.smoke.ProjectQA.test_all_criteria",
-            "sandbox.test_project.MapInputs.test_reviewed_archive"
+            "sandbox.test_project.MapInputs.test_reviewed_archive",
+            "sandbox.test_sandbox.Safety.test_snapshot",
+            "sandbox.test_sandbox.Safety.test_untrusted_source"
         ],
         "nodes": [
             [
@@ -818,21 +1145,54 @@
                 4,
                 "sandbox.code_map._reference",
                 "검증 입력 복원",
-                "호스트는 검증된 HTML에서 소스와 명세 제목을 꺼낸다. 컨테이너는 제공된 기준 사본에서 읽는다."
+                "호스트와 컨테이너 모두 승인된 HTML에서 소스와 명세 제목을 꺼내 원문 지문을 검증한다."
             ]
+        ],
+        "connections": [
+            {
+                "symbol": "sandbox.source.allowed",
+                "parent": "sandbox.source._walk",
+                "relation": "직접 호출 · 복사 대상과 경로 검증"
+            },
+            {
+                "symbol": "sandbox.source.part",
+                "parent": "sandbox.source._walk",
+                "relation": "업무 연관 · 복사 대상과 경로 검증"
+            },
+            {
+                "symbol": "sandbox.source.read_file",
+                "parent": "sandbox.source.snapshot",
+                "relation": "직접 호출 · 복사 대상과 경로 검증"
+            },
+            {
+                "symbol": "sandbox.source.validate",
+                "parent": "sandbox.source.clean",
+                "relation": "호출자 · 복사 대상과 경로 검증"
+            }
+        ],
+        "designSummary": "Engineering 사본에는 승인된 ZIP에서 검증한 지도를 제공한다. 로컬 지도는 저장할 때마다 독립적으로 갱신된다.",
+        "inferredTests": [
+            "sandbox.test_sandbox.Safety.test_snapshot",
+            "sandbox.test_sandbox.Safety.test_untrusted_source"
         ]
     },
     {
         "id": "delivery",
         "title": "결과 저장과 발송",
-        "summary": "생성 결과를 먼저 저장하고, 발송 권한을 한 번만 확보한 뒤 파일과 답변을 원 스레드로 보낸다.",
+        "summary": "사용자가 요청한 형식으로 검토 결과를 받아 보고 발송 상태도 확인할 수 있도록 합니다. 작업 결과와 요청 내용을 바탕으로 보고서 형식과 첨부 여부를 정하고 검토 ID와 상태를 저장합니다. 파일이 필요하면 HTML이나 PDF 등 요청한 형식으로 변환해 보관합니다. 슬랙 팀과 채널을 확인한 뒤 비서 명의의 파일 첨부와 역할별 스레드 답변을 요청하고 전송 결과를 기록합니다.",
         "state": "runs.delivery는 prepared → claimed → local 또는 posted로 바뀐다. messages.done은 실행 종료를 뜻하며 실제 발송 성공을 보장하지 않는다.",
         "failure": "발신 모드에서 파일 변환 실패는 render_failed, 첨부 결과 불명은 upload_uncertain으로 기록한다. 답변 전송까지 실패하면 post_uncertain이 우선한다. done 작업은 자동 재발송하지 않는다.",
         "spec": "AX-RUN-03",
         "tests": [
             "test_runtime.Runtime.test_delivery",
             "test_runtime.Runtime.test_no_upload",
-            "test_runtime.Runtime.test_private_by_default"
+            "test_runtime.Runtime.test_private_by_default",
+            "deliverables.smoke.PDF.test_korean",
+            "deliverables.smoke.SDK.test_v2",
+            "deliverables.test_deliverables.Delivery.test_confirm",
+            "deliverables.test_deliverables.Delivery.test_paths",
+            "deliverables.test_deliverables.Delivery.test_render",
+            "deliverables.test_deliverables.Delivery.test_upload"
         ],
         "nodes": [
             [
@@ -906,6 +1266,52 @@
                 "스레드 기록",
                 "채널과 스레드가 유효한지 확인하고 Slack에 답변을 보낸다."
             ]
+        ],
+        "connections": [
+            {
+                "symbol": "deliverables.presentation.blocks",
+                "parent": "deliverables.render",
+                "relation": "업무 연관 · 보고서 형식과 첨부 선택"
+            },
+            {
+                "symbol": "deliverables.presentation.html",
+                "parent": "deliverables._build",
+                "relation": "직접 호출 · 보고서 형식과 첨부 선택"
+            },
+            {
+                "symbol": "deliverables.presentation.inline",
+                "parent": "deliverables.presentation.html",
+                "relation": "직접 호출 · 보고서 형식과 첨부 선택"
+            },
+            {
+                "symbol": "deliverables.presentation.pdf",
+                "parent": "deliverables._build",
+                "relation": "직접 호출 · 보고서 형식과 첨부 선택"
+            },
+            {
+                "symbol": "deliverables.presentation.print_blocks",
+                "parent": "deliverables.presentation.pdf",
+                "relation": "직접 호출 · 보고서 형식과 첨부 선택"
+            },
+            {
+                "symbol": "scope.formats",
+                "parent": "jobs._prepare",
+                "relation": "직접 호출 · 보고서 형식과 첨부 선택"
+            },
+            {
+                "symbol": "scope.no_files",
+                "parent": "jobs._persist",
+                "relation": "직접 호출 · 보고서 형식과 첨부 선택"
+            }
+        ],
+        "designSummary": "생성 결과를 먼저 저장하고, 발송 권한을 한 번만 확보한 뒤 파일과 답변을 원 스레드로 보낸다.",
+        "inferredTests": [
+            "deliverables.smoke.PDF.test_korean",
+            "deliverables.smoke.SDK.test_v2",
+            "deliverables.test_deliverables.Delivery.test_confirm",
+            "deliverables.test_deliverables.Delivery.test_paths",
+            "deliverables.test_deliverables.Delivery.test_render",
+            "deliverables.test_deliverables.Delivery.test_upload"
         ]
     }
 ]

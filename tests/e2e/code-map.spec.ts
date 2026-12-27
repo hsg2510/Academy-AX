@@ -1,11 +1,26 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 
-const mapUrl = new URL('../../docs/code-map.html', import.meta.url);
+const publishedMap = new URL('../../docs/code-map.html', import.meta.url);
+let mapUrl = publishedMap;
+let snapshot: string | undefined;
+
+test.beforeAll(() => {
+    if (process.cwd() === '/work/repo') return;
+    // Completion runs these tests before publishing. Build and inspect the same source snapshot.
+    snapshot = mkdtempSync(path.join(tmpdir(), 'ax-map-snapshot-'));
+    const { html, build } = prepareMap(snapshot);
+    build();
+    mapUrl = pathToFileURL(html);
+});
+
+test.afterAll(() => {
+    if (snapshot !== undefined) rmSync(snapshot, { recursive: true, force: true });
+});
 
 async function checkSource(page: Page) {
     const path = page.locator('#path');
@@ -25,17 +40,8 @@ test('AX-CODE-01 오프라인에서 기능별 구현 위치, 상태, 실패 처�
     context,
 }) => {
     await context.setOffline(true);
-    if (process.cwd() === '/work/repo') {
-        await page.goto(mapUrl.href);
-        await checkFlows(page);
-        return;
-    }
-    // Compare line numbers with the exact same checkout throughout the traversal.
-    await withLocalMap(async (_root, html, build) => {
-        build();
-        await page.goto(pathToFileURL(html).href);
-        await checkFlows(page);
-    });
+    await page.goto(mapUrl.href);
+    await checkFlows(page);
 });
 
 async function checkFlows(page: Page) {
@@ -48,12 +54,17 @@ async function checkFlows(page: Page) {
         await expect(page.locator('#state')).toHaveText(/\S/);
         await expect(page.locator('#failure')).toHaveText(/\S/);
         const calls = await page.locator('.call').all();
-        expect(calls.length).toBeGreaterThan(1);
+        expect(calls.length).toBeGreaterThan(0);
         for (const call of calls) {
             await call.click();
             await checkSource(page);
         }
-        await page.locator('#tests button').first().click();
+        const tests = page.locator('#tests button');
+        if ((await tests.count()) === 0) {
+            await expect(page.locator('#tests')).toContainText('연결된 테스트가 없습니다.');
+            continue;
+        }
+        await tests.first().click();
         await expect(page.locator('#source pre')).toContainText(/def test/);
         await checkSource(page);
     }
@@ -131,22 +142,26 @@ test('AX-CODE-05 로컬 Hermes 세션과 역할 설정을 오프라인에서 읽
     }
 });
 
+function prepareMap(root: string) {
+    for (const folder of ['team', 'scripts/code-map', 'docs/specs']) {
+        cpSync(new URL('../' + folder, publishedMap), path.join(root, folder), { recursive: true });
+    }
+    const build = () => execFileSync('python3', ['-B', 'scripts/code-map/build.py'], { cwd: root });
+    return { html: path.join(root, 'docs/code-map.html'), build };
+}
+
 async function withLocalMap(run: (root: string, html: string, build: () => void) => Promise<void>) {
     test.skip(process.cwd() === '/work/repo', '승인본에는 로컬 갱신 입력이 없습니다.');
-    const root = mkdtempSync(path.join(tmpdir(), 'ax-map-live-'));
-    const build = () => execFileSync('python3', ['-B', 'scripts/code-map/build.py'], { cwd: root });
-    const html = path.join(root, 'docs/code-map.html');
+    const root = mkdtempSync(path.join(tmpdir(), 'ax-map-build-'));
     try {
-        for (const folder of ['team', 'scripts/code-map', 'docs/specs']) {
-            cpSync(new URL('../' + folder, mapUrl), path.join(root, folder), { recursive: true });
-        }
+        const { html, build } = prepareMap(root);
         await run(root, html, build);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
 }
 
-test('AX-CODE-08 열린 지도는 소스 변경 후 위치를 유지하고 HTML만 복사해도 탐색할 수 있다', async ({
+test('AX-CODE-08 수동 새로고침 뒤 위치를 복원하고 HTML만 복사해도 탐색할 수 있다', async ({
     page,
     context,
 }) => {
@@ -158,7 +173,8 @@ test('AX-CODE-08 열린 지도는 소스 변경 후 위치를 유지하고 HTML�
         const source = page.locator('#source pre');
         const marker = '# AX-CODE-08 changed source';
         build();
-        expect(statSync(path.join(root, 'docs/code-map.live.css')).isFile()).toBe(true);
+        expect(existsSync(path.join(root, 'docs/code-map.live.css'))).toBe(false);
+        expect(readFileSync(html, 'utf8')).not.toContain('code-map.live.css');
         await page.goto(address);
         await expect(source).toContainText('def _drive(');
         await expect(source).not.toContainText(marker);
@@ -166,7 +182,10 @@ test('AX-CODE-08 열린 지도는 소스 변경 후 위치를 유지하고 HTML�
         const updated = original.replace(/^(def _drive\(.*\):)$/m, '$1\n    ' + marker);
         expect(updated !== original).toBe(true);
         writeFileSync(runtime, updated);
+        expect(readFileSync(html, 'utf8')).not.toContain(marker);
         build();
+        await expect(source).not.toContainText(marker);
+        await page.reload();
         await expect(source).toContainText(marker);
         await expect(page).toHaveURL(address);
         await expect(page.locator('h1')).toHaveText('에이전트 실행 루프');
@@ -222,6 +241,7 @@ def export_report(value):
         }
         const selected = page.url();
         update(29, 927);
+        await page.reload();
         for (const selector of ['#summary', '#description', '#source pre']) {
             await expect(page.locator(selector)).toContainText('value > 29');
             await expect(page.locator(selector)).toContainText('927');
@@ -269,7 +289,7 @@ test('AX-CODE-16 자동 연결된 함수를 기존 업무에서 열어 연결 �
     await expect(page.locator('h1')).toHaveText('Hermes 대화와 도구');
 });
 
-test('AX-CODE-19 직전 저장과 비교해 직접 수정한 단계와 영향을 받는 호출자를 구분한다', async ({
+test('AX-CODE-19 직전 생성과 비교해 직접 수정한 단계와 영향을 받는 호출자를 구분한다', async ({
     page,
     context,
 }) => {
@@ -297,7 +317,7 @@ test('AX-CODE-19 직전 저장과 비교해 직접 수정한 단계와 영향을
         await expect(page.locator('#symbol')).toHaveText('session._serve');
         await page.locator('#changesToggle').click();
         const changes = page.locator('#changes');
-        await expect(changes).toContainText('직전 저장');
+        await expect(changes).toContainText('직전 생성');
         const target = changes.locator('button[data-key="session.send"]').first();
         await expect(target).toBeVisible();
         await target.click();
@@ -305,5 +325,56 @@ test('AX-CODE-19 직전 저장과 비교해 직접 수정한 단계와 영향을
         await expect(page.locator('#symbol')).toHaveText('session.send');
         await expect(page.locator('#source pre')).toContainText(after);
         await expect(page.locator('#source pre')).not.toContainText(before);
+    });
+});
+
+test('AX-CODE-21 일부 단계와 근거가 빠진 대기열에서 남아 있는 구현을 탐색한다', async ({
+    page,
+    context,
+}) => {
+    await context.setOffline(true);
+    await withLocalMap(async (root, html, build) => {
+        // Keep a single known test reference even after the completion step discovers others.
+        execFileSync(
+            'python3',
+            [
+                '-B',
+                '-c',
+                `
+import json
+from pathlib import Path
+core = Path('scripts/code-map/core.json')
+rows = json.loads(core.read_text())
+queue = next(f for f in rows if f['id'] == 'queue')
+queue['tests'] = ['test_delivery.Queue.test_failure_does_not_block_next_job']
+queue['spec'] = 'AX-HERMES-03'
+if not any(n[1] == 'work._handle_queued' for n in queue['nodes']):
+    queue['nodes'].append([0, 'work._handle_queued', '대기열', '담당자 확인'])
+core.write_text(json.dumps(rows))
+`,
+            ],
+            { cwd: root }
+        );
+        rmSync(path.join(root, 'team/test_delivery.py'), { force: true });
+        rmSync(path.join(root, 'docs/specs/hermes-runtime.md'), { force: true });
+        const work = path.join(root, 'team/work.py');
+        const original = readFileSync(work, 'utf8');
+        const renamed = original.replace('def _handle_queued(', 'def _renamed_handler(');
+        if (renamed !== original) writeFileSync(work, renamed);
+        build();
+
+        await page.goto(pathToFileURL(html).href + '#queue/work.enqueue');
+        await page.locator('#warnings summary').click();
+        await expect(page.locator('#warnings')).toContainText('work._handle_queued');
+        await expect(page.locator('#spec')).toBeHidden();
+        await expect(page.locator('#tests button')).toHaveCount(0);
+        await expect(page.locator('#tests')).toContainText('연결된 테스트가 없습니다.');
+        await expect(page.locator('.call[data-key="work._handle_queued"]')).toHaveCount(0);
+        await expect(page.locator('.call[data-key="work.enqueue"]')).toBeVisible();
+        await expect(page.locator('#source pre')).toContainText('def enqueue(');
+        await checkSource(page);
+        await page.locator('.call[data-key="jobs.deliver"]').click();
+        await expect(page.locator('#symbol')).toHaveText('jobs.deliver');
+        await checkSource(page);
     });
 });

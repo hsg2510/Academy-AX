@@ -252,7 +252,7 @@ def prepare(root, data, index, history):
     if history is not None:
         history.update(current=current, previous=prior)
     features = {f["id"]:f for f in data["features"]}
-    diffs = [compare(prior, current, "직전 저장", features)] if prior else []
+    diffs = [compare(prior, current, "직전 생성", features)] if prior else []
     commit = head(root)
     if commit:
         try:

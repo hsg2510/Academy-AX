@@ -1,6 +1,5 @@
-"""Local, content-addressed feature explanations. Only the installed worker invokes Codex."""
+"""Local, content-addressed feature explanations. Only the ADE completion step invokes Codex."""
 import ast
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -8,7 +7,6 @@ import re
 import subprocess
 import tempfile
 import threading
-import time
 from pathlib import Path
 
 STATE = Path.home() / "Library/Application Support/Academy-AX/code-map"
@@ -101,7 +99,7 @@ def definition(data, trees, key):
     return node, [context, lines[start-1:end]]
 
 
-def prepare(data, cache):
+def prepare(data, cache, specs=None):
     mapped = {n[1] for f in data["features"] for n in f["nodes"]}
     saved, pending, trees = read(cache), [], {}
     units = []
@@ -126,6 +124,13 @@ def prepare(data, cache):
                 steps[-1][-1].append(["helper", child, *facts(helper)])
                 todo.extend(data["calls"].get(child, []))
         info = dict(title=f["title"], steps=steps)
+        if f.get("specInfo"):
+            path, heading = f["specInfo"]
+            info["criterion"] = [f["spec"], heading]
+            evidence.append((specs or {}).get(path))
+        if f.get("tests"):
+            info["tests"] = f["tests"]
+            evidence.extend(definition(data, trees, test)[1] for test in f["tests"])
         fingerprint = digest([PROMPT, info, evidence, [data["files"][p] for p in f.get("resources", [])]])
         if fingerprint in saved:
             f["ai"] = saved[fingerprint]
@@ -148,6 +153,10 @@ def request(batch):
     prompt = UNIT_PROMPT if all("parent" in v for v in batch.values()) else PROMPT
     if all("delta" in v for v in batch.values()):
         prompt = DIFF_PROMPT
+    return ask(prompt, batch)
+
+
+def ask(prompt, batch):
     command = [str(Path.home()/".local/bin/codex"), "exec", "--ignore-user-config", "--ephemeral",
                "--skip-git-repo-check", "--sandbox", "read-only", "--disable", "shell_tool",
                "--disable", "unified_exec", "--disable", "apps", "-c", 'web_search="disabled"',
@@ -180,45 +189,3 @@ def generate(cache, work, complete=request):
         return True
     except (OSError, ValueError, subprocess.SubprocessError):
         return False
-
-
-class Worker:
-    """Poll on the watcher thread, run a bounded batch off that thread."""
-    def __init__(self, cache):
-        self.cache = cache
-        self.thread = None
-        self.work = []
-        self.delayed = {}
-        self.retry = 0
-
-    def submit(self, pending):
-        self.work = pending
-        self.ready = time.monotonic() + 5
-
-    def tick(self):
-        if self.thread and self.thread.is_alive():
-            return
-        if not self.work or time.monotonic() < max(self.ready, self.retry):
-            return
-        ready = [pair for pair in self.work if self.delayed.get(pair[0], 0) <= time.monotonic()]
-        if not ready:
-            return
-        batches = []
-        for kind, size in (("delta", 6), ("feature", 6), ("parent", 10)):
-            items = [pair for pair in ready if
-                     ("delta" if "delta" in pair[1] else "parent" if "parent" in pair[1] else "feature") == kind]
-            batches.extend(items[i:i+size] for i in range(0, len(items), size))
-        self.thread = threading.Thread(target=self._run, args=(batches[:3],), daemon=True)
-        self.thread.start()
-
-    def _run(self, batches):
-        with ThreadPoolExecutor(max_workers=3) as pool:
-            list(pool.map(lambda group: generate(self.cache, group), batches))
-        batch = [pair for group in batches for pair in group]
-        saved = read(self.cache)
-        now = time.monotonic()
-        self.delayed = {key: until for key, until in self.delayed.items() if until > now}
-        self.delayed.update({key:now + 300 for key, _ in batch if key not in saved})
-        self.retry = now + 4
-        count = sum(key in saved for key, _ in batch)
-        print(time.ctime(), "AI explanations updated", count, "deferred", len(batch)-count, flush=True)

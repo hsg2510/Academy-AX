@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
     <head>
-        <meta name="map-build" content="ax-AX_LIVE_ID" />
+        <meta name="map-build" content="ax-AX_BUILD_ID" />
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <title>Academy-AX · 코드 지도</title>
@@ -751,7 +751,11 @@
                     font-size: 11px;
                 }
             }
+            .grid[hidden] {
+                display: none;
+            }
             #warnings:not(:empty) {
+                overflow-wrap: anywhere;
                 margin-top: 10px;
                 padding: 10px;
                 background: #fff3d9;
@@ -1494,10 +1498,24 @@
                 txt('#revision', '로컬 · ' + revision.slice(0, 8));
                 $('#revision').title = revision;
                 if (unresolved.length) {
-                    const warning = $('#warnings');
-                    warning.append(el('b', '연결 검토 필요'));
+                    const warning = document.createElement('details');
+                    warning.append(
+                        el('summary', '연결 검토 필요 · ' + unresolved.length + '개 기능')
+                    );
+                    $('#warnings').append(warning);
                     for (const entry of unresolved)
                         warning.append(el('p', entry.title + ' · ' + entry.missing.join(', ')));
+                }
+                if (!features.length) {
+                    txt('h1', '표시할 구현 단계가 없습니다.');
+                    txt(
+                        '#summary',
+                        '현재 코드에서 지도에 연결할 함수나 공개 진입점을 찾지 못했습니다.'
+                    );
+                    $('.grid').hidden = true;
+                    $('#search').disabled = true;
+                    $('#discovery').hidden = true;
+                    return;
                 }
                 let group;
                 $('#discovery').hidden = !features.some((f) => f.auto);
@@ -1688,7 +1706,12 @@
                 modulesFor(f);
                 showUnits(f);
                 txt('h1', f.title);
-                txt('#kind', (f.auto ? '자동 발견 · ' : '') + (f.ai ? 'AI 해설' : '정적 분석'));
+                txt(
+                    '#kind',
+                    (f.missing ? '연결 검토 필요 ' + f.missing.length + '건 · ' : '') +
+                        (f.auto ? '자동 발견 · ' : '') +
+                        (f.ai ? 'AI 해설' : '정적 분석')
+                );
                 $('#summary').classList.toggle('ai', !!f.ai);
                 if (f.ai) {
                     $('#summary').replaceChildren(
@@ -1735,7 +1758,7 @@
                 });
                 const resources = $('#resources');
                 resources.replaceChildren();
-                if (f.resources) {
+                if (f.resources?.length) {
                     resources.append(el('h3', '역할 설정과 스킬 원문'));
                     for (const path of f.resources)
                         resources.append(button(path, () => inspect(path), 'chip'));
@@ -1970,49 +1993,7 @@
                 $('#inspector').scrollTop = 0;
                 document.title = f.title + ' · ' + key + ' | Academy-AX';
             }
-            function monitor() {
-                if (location.protocol !== 'file:' || !location.pathname.endsWith('/code-map.html'))
-                    return;
-                const expected = 'v' + $('meta[name="map-build"]').content.slice(3);
-                const label = $('#revision').textContent;
-                function poll() {
-                    if (document.hidden || $('#changes').open) return;
-                    const link = document.createElement('link');
-                    link.rel = 'stylesheet';
-                    link.href = 'code-map.live.css?t=' + Date.now();
-                    link.onload = () => {
-                        const value = getComputedStyle(document.documentElement)
-                            .getPropertyValue('--ax-map')
-                            .trim();
-                        link.remove();
-                        if (/^v[0-9a-f]{32}$/.test(value) && value !== expected) {
-                            // A manually copied page can sit beside a signal from another build.
-                            const marker = 'ax-reloaded-' + location.pathname;
-                            try {
-                                if (sessionStorage.getItem(marker) === value) return;
-                                sessionStorage.setItem(marker, value);
-                            } catch {
-                                if (window.name === value) return;
-                                window.name = value;
-                            }
-                            location.reload();
-                            return;
-                        }
-                        if (value === expected) {
-                            try {
-                                sessionStorage.removeItem('ax-reloaded-' + location.pathname);
-                            } catch {}
-                        }
-                        txt('#revision', value === 'error' ? '갱신 보류 · 이전 버전' : label);
-                    };
-                    link.onerror = () => link.remove();
-                    document.head.append(link);
-                }
-                setInterval(poll, 1500);
-                document.addEventListener('visibilitychange', poll);
-            }
             initialize();
-            monitor();
         </script>
     </body>
 </html>

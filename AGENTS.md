@@ -37,7 +37,7 @@
 
 ## 검증
 
-작업을 마칠 때 `pnpm check`(typecheck, lint, format:check)와 `pnpm test`를 실행한다. 화면이 바뀌었으면 `pnpm e2e`도 실행한다. 마지막으로 `pnpm ade qa check`에서 남은 일이 없는지 확인한다. 이 명령은 테스트 제목에서 ID를 찾으므로 테스트 실행 결과는 따로 확인한다.
+작업을 마칠 때 `pnpm check`(typecheck, lint, format:check)와 `pnpm test`를 실행한다. 화면이 바뀌었으면 `pnpm e2e`도 실행한다. 마지막으로 `pnpm ade qa check`에서 남은 일이 없는지 확인한다. 이 명령은 테스트 제목에서 ID를 찾으므로 테스트 실행 결과는 따로 확인한다. QA와 회귀 검증을 마친 뒤 최종 단계로 `python3 -B scripts/code-map/finish.py`를 실행한다. 이 명령이 품질 검사와 모든 테스트, QA 판정을 다시 확인한 뒤 코드 지도를 갱신한다. 실패하면 원인을 해결하고 다시 실행한다.
 
 <!-- context7 -->
 

@@ -233,7 +233,7 @@ def enrich(data, reports, entries):
         mapped.update(n[1] for n in feature["nodes"])
     for f in features:
         if not f.get("auto"):
-            f["design"] = [f["summary"], f["state"], f["failure"]]
+            f["design"] = [f.get("designSummary", f["summary"]), f["state"], f["failure"]]
             f["notes"] = [n[3] for n in f["nodes"]]
         states, errors, steps = [], [], []
         for node in f["nodes"]:
@@ -249,6 +249,8 @@ def enrich(data, reports, entries):
         if not f.get("auto"):
             labels = [n[2] for n in f["nodes"]]
             intro = f'{labels[0]} 단계는 {f["nodes"][0][1]}에서 시작합니다.'
+            if f.get("missing"):
+                intro = "현재 확인되는 첫 단계는 " + labels[0] + "입니다."
             if len(labels) > 1:
                 intro += " 이 흐름에는 " + unique(labels[1:], 4) + " 단계가 포함됩니다."
             highlights = [change for n in f["nodes"] for change in reports[n[1]][1]

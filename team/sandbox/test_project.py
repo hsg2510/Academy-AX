@@ -187,11 +187,10 @@ class MapInputs(unittest.TestCase):
             "scripts/code-map/narrative.py",
             "scripts/code-map/sandbox.json",
             "team/sandbox/map-pins.json",
-            path,
+            "scripts/code-map/changes.py",
         ):
             self.assertIn(name, source.keys())
-            if name != path:
-                self.assertEqual(source[name], (repo / name).read_text())
+            self.assertEqual(source[name], (repo / name).read_text())
         archive = "scripts/code-map/reviewed.zip"
         self.assertNotIn(archive, source)
         if repo == Path("/work/repo"):
@@ -217,7 +216,9 @@ class MapInputs(unittest.TestCase):
                 ):
                     self.assertEqual(source[name], reviewed.read(name).decode())
                     self.assertEqual(files[name], source[name])
-        baseline = json.loads(source[path])
+        self.assertNotIn(path, source)
+        from .code_map import _reference
+        baseline = json.loads(_reference(source["docs/code-map.html"]))
         self.assertIn("team/invoke.py", baseline.keys())
         self.assertTrue(all(k.startswith(("team/", "docs/specs/")) for k in baseline))
         self.assertLessEqual(sum(len(text.encode()) for text in source.values()), TOTAL)

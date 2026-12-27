@@ -156,7 +156,7 @@ def connect(data, entries, reports):
         if match:
             owner, label, anchor = match
             f = features[owner]
-            fallback = next((i for i, n in enumerate(f["nodes"]) if n[1] == anchor), 0)
+            fallback = next((i for i, n in enumerate(f["nodes"]) if n[1] == anchor), -1)
             parent, relation = edge(f, key, data["calls"], anchor) or (fallback, "업무 연관")
             attach(f, key, parent, relation, label)
             del remaining[key]
@@ -179,3 +179,8 @@ def connect(data, entries, reports):
             attach(f, key, parent, relation, label)
             del remaining[key]
     return remaining
+
+
+def connections(flow):
+    return [dict(symbol=n[1], parent=flow["nodes"][n[0]][1] if n[0] >= 0 else None, relation=n[4])
+            for n in flow["nodes"] if n[1] in flow["linked"]]
