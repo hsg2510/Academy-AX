@@ -65,7 +65,13 @@ def listen(journal, model, publish):
                     continue
                 journal.sync(REPO)
                 try:
-                    dispatch(brain, m, fleet.identities, fleet.post if eligible(m, since) else None)
+                    dispatch(
+                        brain,
+                        m,
+                        fleet.identities,
+                        fleet.post if eligible(m, since) else None,
+                        defer=True,
+                    )
                 except Exception as error:
                     print(
                         m.ts,

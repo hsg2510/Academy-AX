@@ -143,6 +143,15 @@ def operate(journal, args):
             status["jobs"] = {
                 r[0]: r[1] for r in db.execute("SELECT state,count(*) FROM messages GROUP BY state")
             }
+            status["held_jobs"] = [
+                dict(row)
+                for row in db.execute(
+                    "SELECT ts,kind,error FROM held_jobs JOIN jobs USING(ts) ORDER BY ts DESC"
+                )
+            ]
+            status["collaboration_posts"] = dict(
+                db.execute("SELECT state,count(*) FROM collaboration_posts GROUP BY state")
+            )
             status["deliveries"] = {
                 r[0]: r[1] for r in db.execute("SELECT delivery,count(*) FROM runs GROUP BY delivery")
             }

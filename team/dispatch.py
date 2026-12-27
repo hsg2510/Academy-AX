@@ -4,6 +4,7 @@ import json
 import re
 import sys
 
+from .collab.routing import configure, explicit, stop, visibility
 from .providers import Provider
 from .runtime import run
 from .scope import formats, offline
@@ -79,17 +80,25 @@ def route(brain, m, ids):
     return dict(roles=list(dict.fromkeys(roles)), job=job, web=public, formats=output)
 
 
-def dispatch(brain, m, ids, post):
+def dispatch(brain, m, ids, post, *, defer=False):
     j = brain.journal
     try:
+        if visibility(m.text) == "협업 중단" and re.fullmatch(
+            r"(?:<@[A-Z0-9]+>\s*)*\[협업 중단\]", m.text.strip()
+        ):
+            return stop(j, m, post)
         task = command(m, ids)
         if task and task[0] != "deep":
             return enqueue(j, m, task)
         if task and re.search(r"\[(심층조사|공개조사)\]", m.text) and not offline(m.text):
             return enqueue(j, m, task)
         choice = route(brain, m, ids)
+        if defer or choice["job"] or explicit(m.text):
+            configure(m, choice, ids)
         roles = choice["roles"]
-        if roles and choice["job"]:
+        if roles and (choice["job"] or defer):
+            choice["quick"] = not choice["job"]
+            choice["collaborate"] = len(roles) > 1 or explicit(m.text)
             return enqueue(j, m, ("agent", json.dumps(choice)))
         model = Provider(brain.model, m)
         drafts = {}

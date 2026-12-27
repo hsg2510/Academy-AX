@@ -8,6 +8,8 @@ from typing import Callable, Optional, Protocol
 
 from team.contracts import Message
 
+from .formatting import escape, render
+
 _TIMESTAMP = re.compile(r"[0-9]{10,12}\.[0-9]{6}")
 
 
@@ -106,12 +108,12 @@ class _Session:
             raise ValueError("Slack 발송 범위가 올바르지 않습니다.")
         if not draft.strip():
             raise ValueError("빈 답장은 보낼 수 없습니다.")
-        text = draft.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("@", "＠")
         design = re.match(
             r"AX UX · Figma v[0-9]+ · 편집 가능한 디자인\n(https://www\.figma\.com/design/[a-zA-Z0-9]+\?node-id=[0-9]+-[0-9]+)\n",
-            text,
+            draft,
         )
         if design:
+            text, formatted = escape(draft), True
             from ..design.prototype import player
 
             key, node = design[1].split("/design/", 1)[1].split("?node-id=")
@@ -119,6 +121,8 @@ class _Session:
             if text[design.end() :].startswith(play + "\n"):
                 text = text.replace(play, f"<{play}|프로토타입 재생>", 1)
             text = text.replace(design[1], f"<{design[1]}|Figma에서 열기>", 1)
+        else:
+            text, formatted = render(draft)
         if len(text) > 40000:
             raise ValueError("Slack 답장이 너무 깁니다.")
         try:
@@ -126,7 +130,7 @@ class _Session:
                 channel=self.channel,
                 thread_ts=m.thread,
                 text=text,
-                mrkdwn=bool(design),
+                mrkdwn=formatted,
                 parse="none",
                 link_names=False,
                 unfurl_links=False,

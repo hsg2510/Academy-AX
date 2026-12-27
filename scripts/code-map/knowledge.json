@@ -2,7 +2,7 @@
     {
         "id": "ingest",
         "title": "자료 등록",
-        "summary": "웹과 슬랙 등에서 수집한 자료를 다시 활용할 수 있도록 같은 본문은 묶고 출처와 변경 이력을 보존합니다. 웹 주소를 받으면 이동할 주소까지 공개 접근이 가능한지 확인하고, 슬랙 공유 파일은 수신 대상과 접근 권한을 검사합니다. 지원하는 문서 형식에서 본문을 추출한 뒤 해시를 기존 기록과 대조합니다. 본문이 같으면 출처를 모아 관리하고 내용이 달라지면 새 버전으로 저장합니다.",
+        "summary": "웹 문서와 슬랙 공유 파일을 출처와 함께 등록해 재사용할 수 있게 한다. 입력 유형에 따라 웹 주소의 유효성이나 슬랙 파일의 접근 권한을 확인한다. 웹 문서에서 추출한 본문이나 공유 파일에서 읽은 내용을 저장하고, 본문이 같으면 출처를 묶는다.",
         "state": "work.handle · messages 테이블에서 queued 상태를 done 상태로 바꿉니다.\ningest.store.save · row[\"ts\"] = f\"{time.time():.6f}\", current[row[\"identity\"]] = row\ningest.extract.Article.handle_data · target.append(data)\ningest.extract.Article.handle_endtag · self.skip = max(0, self.skip - 1), self.depth -= 1, self.capture = \"\"\ningest.extract.Article.handle_starttag · self.skip += 1, self.lines.append(\"\\n## 사용자\\n\" if role == \"user\" else \"\\n## 도우미\\n\"), self.capture = tag\ningest.extract.native · env.update(PATH=\"/usr/bin:/bin\", LANG=\"en_US.UTF-8\")\ningest.store.audit · seen.update((row[\"text\"] + \".txt\", row[\"object\"] + \".bin\")), issues.append(\"intake/\" + path.name), issues.append(\"unsafe \" + name)",
         "failure": "work.handle · Exception 예외를 잡습니다. stage = getattr(err, \"stage\", type(err).__name__) 구문으로 값을 설정합니다.\nwork.execute · ValueError 예외를 잡습니다. 반환값은 ( \"secretary\", \"대상 ID와 검토 순서를 확인하세요. 검토 후 승인, 승인 후 대체가 가능합니다.\", )입니다.\ningest.net.fetch · ValueError(\"private links are not allowed\") 예외를 발생시킵니다. ValueError(\"unavailable\") 예외를 발생시킵니다. ValueError(\"redirect limit\") 예외를 발생시킵니다.\ningest.extract.extract · ValueError(\"invalid document size\") 예외를 발생시킵니다. UnsupportedPageType(\"text pages only\") 예외를 발생시킵니다. ValueError(\"unsupported charset\") 예외를 발생시킵니다.\ningest.ingest_slack · ValueError(\"invalid Slack id\") 예외를 발생시킵니다. PermissionError(\"Slack files:read and file access required\") 예외를 발생시킵니다. ValueError(\"file outside scoped channel\") 예외를 발생시킵니다.\ningest.net.slack_get · ValueError(\"untrusted Slack destination\") 예외를 발생시킵니다. PermissionError(\"Slack file inaccessible\") 예외를 발생시킵니다.\ningest.ingest_file · ValueError(\"unsupported file\") 예외를 발생시킵니다.\ningest.store.audit · (ValueError, OSError) 예외를 잡습니다. 반환값은 [\"unsafe intake directory\"]입니다. ValueError(\"object mismatch\") 예외를 발생시킵니다. (ValueError, KeyError, TypeError, OSError) 예외를 잡습니다. issues.append(\"intake/\" + path.name) 호출을 수행합니다.",
         "spec": "TEAM-FLOW-01",
@@ -150,7 +150,7 @@
     {
         "id": "wiki",
         "title": "위키와 색인 갱신",
-        "summary": "여러 출처의 자료를 근거와 개념 간 관계가 드러나는 위키로 정리하고, 갱신된 내용을 검색할 수 있게 한다. 갱신 방식에 따라 외부 자료를 동기화하고 등록본, 승인본, 수동 작성 자료를 모은다. 원문의 변경 여부를 확인해 근거를 추출하고 개념별로 비교한 뒤, 기존 문서와의 편집 충돌을 검사해 위키에 반영한다. 색인 대상 문서를 문단으로 나눠 검색 색인을 갱신하고 문서 버전과 갱신 내역을 기록한다.",
+        "summary": "새로 등록하거나 승인한 자료를 위키와 검색 결과에 반영한다. 등록본과 승인본, 직접 작성한 자료를 모아 변경된 원문에서 근거를 추출하고 개념별로 비교한다. 기존 편집 내용과 충돌하는지 확인해 위키에 반영하고, 색인 대상 문서를 문단별로 나눠 검색 색인을 갱신한다.",
         "state": "cache/refresh.lock으로 갱신을 직렬화한다. Brain의 문서, cache/wiki/state.json의 소유 파일 해시, cache/search의 색인 자료를 따로 유지한다.",
         "failure": "사람이 바꾼 파일은 충돌로 집계하고 보존한다. maintain에서 모델 인증에 실패하면 로컬 색인을 갱신하지만 수동 wiki에서는 오류를 전달한다.",
         "spec": "TEAM-KNOWLEDGE-02",
@@ -408,7 +408,7 @@
     {
         "id": "search",
         "title": "시점별 결합 검색",
-        "summary": "사용자가 지정한 시점에 유효했던 자료에서 검색어와 표현이 다르더라도 의미가 가까운 내용을 찾을 수 있게 한다. 검색어와 조회 시점을 받아 당시 승인된 자료를 조회하고, 기준 시점 이후의 자료와 철회 조건에 해당하는 문단을 후보에서 제외한다. 검색어를 확장해 단어 일치도와 의미 유사도에 따른 순위를 합산한다. 재정렬 결과의 후보 번호를 검증하고 요청한 개수에 맞춰 출처별 결과를 조립한다.",
+        "summary": "지정한 시점에 유효했던 자료에서 검색어와 관련된 근거를 찾을 수 있게 한다. 검색어와 기준 시점을 받아 승인 시점과 철회 여부에 따라 후보를 거른다. 키워드 일치도와 의미 유사도 순위를 합산하고 재정렬 결과의 후보 번호를 검증해 출처별로 결과를 반환한다.",
         "state": "검색 시 cache/search의 문단에 최신 승인본을 메모리에서 보충한다. Slack의 Context._indexed도 Search.query를 쓰며 model=None, limit=16으로 호출한다.",
         "failure": "QMD 실패 시 문자열 일치로 대체한다. 모델 응답을 해석할 수 없으면 원래 후보 순서를 유지한다. Brain.lookup은 예외를 빈 문자열로 바꿔 빈 결과와 구분할 수 없다.",
         "spec": "TEAM-KNOWLEDGE-04",
@@ -518,11 +518,21 @@
     {
         "id": "review",
         "title": "공유와 승인",
-        "summary": "팀원이 이전 답변과 근거를 함께 검토하고 승인한 내용을 공동 자료로 활용할 수 있게 한다. 제출 요청을 받으면 같은 스레드에서 요청보다 앞선 답변과 출처를 찾고, 보류 안내를 제외한 역할별 답변을 검토 초안으로 등록한다. 검토 명령에 따라 현재 상태를 확인하고 상태 변경 이력을 기록한다. 자료를 다시 수집할 때는 유효한 승인본을 선별하고, 검토 기록을 바탕으로 브리핑을 작성한다.",
-        "state": "ledger.Ledger.create · products 테이블에 행을 기록합니다.\nledger.Ledger.transition · reviews 테이블에 행을 기록합니다., UPDATE products SET state=? WHERE id=?\nledger.Ledger.project · lines.append(f\"- [[{name}|{key} · {r['role']}]] · {r['state']} {preview}\"), stale.append(key), questions[k] = f\"- {plain(body)} · {origin}\"",
-        "failure": "work.execute · ValueError 예외를 잡습니다. 반환값은 ( \"secretary\", \"대상 ID와 검토 순서를 확인하세요. 검토 후 승인, 승인 후 대체가 가능합니다.\", )입니다.\nwork.submit · ValueError(\"no previous draft\") 예외를 발생시킵니다.\nledger.Ledger.create · ValueError(\"empty result\") 예외를 발생시킵니다.\nledger.Ledger.transition · ValueError(\"invalid review\") 예외를 발생시킵니다.",
+        "summary": "이전 답변을 팀과 함께 검토하고 승인한 내용을 공유 자료로 활용할 수 있게 한다. 공유 요청을 받으면 같은 스레드의 이전 답변에서 보류 안내를 제외하고 출처와 함께 검토 초안으로 등록한다. 검토 명령에 따라 상태 변경 이력을 기록하고, 자료를 수집할 때 유효한 승인본을 선별한다.",
+        "state": "ledger.Ledger.create · products 테이블에 행을 기록합니다.\nledger.Ledger.transition · reviews 테이블에 행을 기록합니다., UPDATE products SET state=? WHERE id=?\nledger.Ledger.project · lines.append(f\"- [[{name}|{key} · {r['role']}]] · {r['state']} {preview}\"), stale.append(key), questions[k] = f\"- {plain(body)} · {origin}\"\ncollab.notices.Notices.emit · self.seen.add(key), collaboration_posts 테이블에 행을 기록합니다., UPDATE collaboration_posts SET state=? WHERE ts=? AND event=?\ncollab.notices.Notices.reviews · grouped.setdefault(role, []).append(f\"**{title}**\\n{content}\")\njobs.publish_results · UPDATE messages SET state='done',draft=? WHERE ts=?, runs 테이블에 행을 기록합니다.\ncollab.graph.Graph.record · self.events.add(key)\ncollab.graph.Graph.resolve · self.team = True, self.add(follow, card.role, dict(card.data, may_ask=False, exchange=None), [key]), self.add(follow, card.role, dict(card.data, may_ask=False, exchange=None), [child])\ncollab.graph.Graph.announce · entries.append((review.role, title, body)), entries.append((role, \"검토 반영\", reply))\ncollab.graph.Graph.plan · results[target] = result, completed[target] = key, self.warnings.append(\"독립 개발 사본의 추가 변경안 검토\")\ncollab.graph.Graph.advance · self.changed = False, self.ready = {}, self.warnings = []\ncollab.graph.Graph.discuss · again.append(role), self.warnings.append(label(role) + \" 쟁점에 대한 사용자 판단 필요\")",
+        "failure": "work.execute · ValueError 예외를 잡습니다. 반환값은 ( \"secretary\", \"대상 ID와 검토 순서를 확인하세요. 검토 후 승인, 승인 후 대체가 가능합니다.\", )입니다.\nwork.submit · ValueError(\"no previous draft\") 예외를 발생시킵니다.\nledger.Ledger.create · ValueError(\"empty result\") 예외를 발생시킵니다.\nledger.Ledger.transition · ValueError(\"invalid review\") 예외를 발생시킵니다.\ncollab.notices.Notices.emit · (OSError, RuntimeError, ValueError) 예외를 잡습니다. print(ts, role, key, \"협업 발송 확인 필요\", file=sys.stderr, flush=True) 호출을 수행합니다.\njobs.publish_results · Exception 예외를 잡습니다. print(m.ts, role, \"전송 확인 필요\", file=sys.stderr, flush=True) 호출을 수행합니다.",
         "spec": "TEAM-FLOW-03",
-        "tests": ["test_flow.Flow.test_submit", "test_flow.Flow.test_review"],
+        "tests": [
+            "test_flow.Flow.test_submit",
+            "test_flow.Flow.test_review",
+            "collab.test_dialog.Dialog.test_summary_preserves_work",
+            "collab.test_flow.Flow.test_limits",
+            "collab.test_publication.Thread.test_one_final_with_review_and_failures",
+            "collab.test_publication.Thread.test_research_title",
+            "collab.test_publication.Thread.test_same_role_prefix_only",
+            "collab.test_publication.Thread.test_summary_failed",
+            "collab.test_publication.Thread.test_summary_keeps_holds"
+        ],
         "nodes": [
             [
                 -1,
@@ -607,18 +617,107 @@
                 "relation": "업무 연관 · 검토안 추적과 철회"
             },
             {
+                "symbol": "worker.excerpt",
+                "parent": "ledger.Ledger.transition",
+                "relation": "업무 연관 · 검토안 추적과 철회"
+            },
+            {
                 "symbol": "worker.section",
                 "parent": "worker.usable_draft",
+                "relation": "직접 호출 · 검토안 추적과 철회"
+            },
+            {
+                "symbol": "worker.without_heading",
+                "parent": "worker.section",
+                "relation": "직접 호출 · 검토안 추적과 철회"
+            },
+            {
+                "symbol": "collab.graph.Graph.event",
+                "parent": "worker.without_heading",
+                "relation": "호출자 · 검토안 추적과 철회"
+            },
+            {
+                "symbol": "collab.notices.Notices.emit",
+                "parent": "worker.excerpt",
+                "relation": "호출자 · 검토안 추적과 철회"
+            },
+            {
+                "symbol": "collab.notices.Notices.reviews",
+                "parent": "worker.excerpt",
+                "relation": "호출자 · 검토안 추적과 철회"
+            },
+            {
+                "symbol": "jobs.publish_results",
+                "parent": "worker.section",
+                "relation": "호출자 · 검토안 추적과 철회"
+            },
+            {
+                "symbol": "collab.graph.Graph.record",
+                "parent": "collab.graph.Graph.event",
+                "relation": "직접 호출 · 검토안 추적과 철회"
+            },
+            {
+                "symbol": "collab.graph.Graph.resolve",
+                "parent": "collab.graph.Graph.event",
+                "relation": "호출자 · 검토안 추적과 철회"
+            },
+            {
+                "symbol": "collab.graph.Graph.announce",
+                "parent": "collab.graph.Graph.record",
+                "relation": "호출자 · 검토안 추적과 철회"
+            },
+            {
+                "symbol": "collab.graph.Graph.exchanges",
+                "parent": "collab.graph.Graph.resolve",
+                "relation": "직접 호출 · 검토안 추적과 철회"
+            },
+            {
+                "symbol": "collab.graph.Graph.plan",
+                "parent": "collab.graph.Graph.resolve",
+                "relation": "호출자 · 검토안 추적과 철회"
+            },
+            {
+                "symbol": "collab.graph.evidence",
+                "parent": "collab.graph.Graph.resolve",
+                "relation": "직접 호출 · 검토안 추적과 철회"
+            },
+            {
+                "symbol": "collab.graph.label",
+                "parent": "collab.graph.Graph.resolve",
+                "relation": "직접 호출 · 검토안 추적과 철회"
+            },
+            {
+                "symbol": "collab.graph.permitted",
+                "parent": "collab.graph.Graph.resolve",
+                "relation": "직접 호출 · 검토안 추적과 철회"
+            },
+            {
+                "symbol": "collab.graph.Graph.advance",
+                "parent": "collab.graph.Graph.plan",
+                "relation": "호출자 · 검토안 추적과 철회"
+            },
+            {
+                "symbol": "collab.graph.Graph.discuss",
+                "parent": "collab.graph.Graph.plan",
                 "relation": "직접 호출 · 검토안 추적과 철회"
             }
         ],
         "designSummary": "한 스레드의 기존 답변을 공유 후보로 올리고 검토 명령에 따라 유효한 근거로 전환한다.",
-        "managed": true
+        "managed": true,
+        "inferredTests": [
+            "collab.test_dialog.Dialog.test_summary_preserves_work",
+            "collab.test_flow.Flow.test_limits",
+            "collab.test_publication.Thread.test_one_final_with_review_and_failures",
+            "collab.test_publication.Thread.test_research_title",
+            "collab.test_publication.Thread.test_same_role_prefix_only",
+            "collab.test_publication.Thread.test_summary_failed",
+            "collab.test_publication.Thread.test_summary_keeps_holds"
+        ]
     },
     {
         "id": "decisions",
         "title": "결정 이력 조회",
-        "summary": "사용자가 특정 시점에 어떤 결정이 유효했는지 당시의 근거와 함께 확인할 수 있게 한다. 조회 시점의 형식을 검증하고 저장된 원문에서 결정과 실행 상태를 나타내는 기록을 찾아 출처와 함께 시간순으로 정리한다. 같은 항목에 여러 기록이 있으면 조회 시점까지의 기록 중 가장 최근 값을 기준으로 유효한 결정을 가려낸다. 각 결정의 내용과 시각, 출처를 요약해 반환한다.",
+        "summary": "원하는 시점에 어떤 결정이 유효했는지 출처와 함께 확인할 수 있다. 입력한 조회 시점의 형식을 검사하고 기록에서 원문을 불러온다. 원문에서 이벤트를 추출해 시간순으로 정리한 뒤, 조회 시점 기준으로 항목별 최신 결정을 골라 출처와 함께 요약한다.",
         "state": "조회는 저널을 읽기만 한다. 같은 키의 최신 결정이 이전 결정을 대체한다. 검토 결과의 Accepted 상태와 Slack의 [결정] 표시는 독립적이다.",
         "failure": "인식할 수 없는 표식이나 내용이 비어 있는 키는 제외한다. 명시적 결정이 없으면 안내문을 반환하고 잘못된 시각은 ValueError로 전달한다.",
         "spec": "TEAM-KNOWLEDGE-03",

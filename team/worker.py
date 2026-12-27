@@ -31,7 +31,38 @@ def usable_draft(draft, source):
     return "\n\n".join(part for part in _BOUNDARY.split(draft) if part not in notices)
 
 
+def without_heading(role, body):
+    """Only discard repeated labels belonging to this speaker, at the start of a message."""
+    name = re.escape(ROLES[role][0])
+    prefix = rf"(?:>\s*)?(?:\*\*)?\[{name}\s*·\s*[^\[\]\n]{{1,60}}\](?!\()(?:\*\*)?\s*"
+    return re.sub(rf"^(?:{prefix})+", "", body.strip()) or body.strip()
+
+
+def excerpt(text, limit=1200):
+    """End previews between sentences, never inside a link, code block or emphasis."""
+    if len(text) <= limit:
+        return text
+    suffix = "긴 내용 일부를 생략했습니다."
+    end = 0
+    for match in re.finditer(
+        r"""[.!?。！？][”’"')\]]*(?=\s)|\n\s*\n""", text[:limit], re.MULTILINE
+    ):
+        if match.end() > limit - len(suffix) - 2:
+            break
+        candidate = text[: match.end()]
+        if (
+            candidate.count("`") % 2
+            or candidate.count("**") % 2
+            or candidate.count("[") != candidate.count("]")
+            or candidate.count("(") != candidate.count(")")
+        ):
+            continue
+        end = match.end()
+    return (text[:end].strip() + "\n\n" + suffix).strip()
+
+
 def section(role, body, source):
+    body = without_heading(role, body)
     # Only this wrapper may introduce new role headers to the channel journal.
     quoted = re.sub(r"(?m)^\[([^\]\n]+ · 검토안)\]", r"> [\1]", body)
     return f"[{ROLES[role][0]} · 검토안] {quoted}\n{source}"

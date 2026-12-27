@@ -58,7 +58,14 @@ class Journal:
                 id TEXT PRIMARY KEY,ts TEXT UNIQUE,role TEXT,origin TEXT,body TEXT,state TEXT)""")
             db.execute("""CREATE TABLE IF NOT EXISTS reviews(
                 ts TEXT PRIMARY KEY, id TEXT, state TEXT, actor TEXT, origin TEXT)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS collaboration_clocks(
+                ts TEXT, role TEXT, deadline REAL, PRIMARY KEY(ts,role))""")
+            db.execute("""CREATE TABLE IF NOT EXISTS collaboration_posts(
+                ts TEXT, event TEXT, role TEXT, state TEXT, PRIMARY KEY(ts,event))""")
             db.execute("CREATE TABLE IF NOT EXISTS jobs(ts TEXT PRIMARY KEY,kind TEXT,arg TEXT)")
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS held_jobs(ts TEXT PRIMARY KEY,error TEXT NOT NULL)"
+            )
 
             db.execute("""CREATE TABLE IF NOT EXISTS runs(
                 ts TEXT PRIMARY KEY, results TEXT, delivery TEXT)""")
@@ -159,6 +166,17 @@ class Journal:
     def retry(self) -> None:
         with self._connect() as db:
             db.execute("UPDATE messages SET state='pending' WHERE state='failed'")
+
+    def hold(self, m: Message, error: Exception) -> bool:
+        """Park an interrupted job without reissuing possible external writes."""
+        self.context_scope(m)
+        with self._connect() as db:
+            if db.execute(
+                "UPDATE messages SET state='held' WHERE ts=? AND state='queued'", (m.ts,)
+            ).rowcount:
+                db.execute("INSERT INTO held_jobs VALUES (?,?)", (m.ts, type(error).__name__))
+                return True
+            return False
 
     def sync(self, repo: Path) -> None:
         docs = dict(_read_docs(repo.resolve()))

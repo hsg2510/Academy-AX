@@ -12,6 +12,9 @@ EXT = {".py", ".js", ".ts", ".tsx", ".jsx", ".mjs", ".css", ".scss", ".vue", ".h
 MODULES = {
     "team",
     "team/attention",
+    "team/collab",
+    "team/kanban",
+    "team/turns",
     "team/deliverables",
     "team/design",
     "team/design/flow",

@@ -1,4 +1,4 @@
-"""Explicit long jobs run on a durable, single-consumer lane."""
+"""Dispatch durable AX jobs with one coordinator and independent role workers."""
 
 import re
 import sys
@@ -198,17 +198,15 @@ def handle(brain, m, task, post, token, upload=None):
 
 
 def consume(brain, post, token, since, upload=None):
-    from .worker import eligible
+    from .collab.engine import Engine
 
-    ledger = Ledger(brain.journal)
-    while True:
-        try:
-            item = ledger.pending()
-            if item:
-                m, task = item
-                handle(brain, m, task, post if eligible(m, since) else None, token, upload)
-                brain.journal.export()
-                continue
-        except Exception as e:
-            print("작업 처리 또는 발송 확인 필요", type(e).__name__, file=sys.stderr, flush=True)
-        time.sleep(1)
+    engine = Engine(brain, post, token, since, upload, handle=handle)
+    try:
+        while True:
+            try:
+                engine.tick()
+            except Exception as error:
+                print("작업 처리 확인 필요", type(error).__name__, file=sys.stderr, flush=True)
+            time.sleep(0.3 if engine.busy else 1)
+    finally:
+        engine.close()

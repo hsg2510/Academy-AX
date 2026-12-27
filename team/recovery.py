@@ -50,6 +50,13 @@ def _check(folder):
         if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
             raise ValueError("damaged database")
         db.execute("SELECT ts FROM messages LIMIT 1")
+    if "collab.sqlite3" in expected:
+        with closing(
+            sqlite3.connect((folder / "collab.sqlite3").as_uri() + "?mode=ro&immutable=1", uri=True)
+        ) as db:
+            if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                raise ValueError("damaged collaboration board")
+            db.execute("SELECT id FROM tasks LIMIT 1")
     if check_intake(folder):
         raise ValueError("intake damaged")
 
@@ -97,6 +104,16 @@ def backup(journal, base, *, daily=False):
         dest.mkdir(mode=0o700)
         with journal.transaction() as db, closing(sqlite3.connect(dest / "journal.sqlite3")) as out:
             db.backup(out)
+        from .kanban import database_path
+
+        board = database_path(journal.folder)
+        if board.exists():
+            with (
+                closing(sqlite3.connect(board.as_uri() + "?mode=ro", uri=True)) as db,
+                closing(sqlite3.connect(dest / board.name)) as out,
+            ):
+                db.backup(out)
+            (dest / board.name).chmod(0o600)
         for area in (
             "Brain",
             "intake",
