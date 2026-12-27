@@ -1,0 +1,911 @@
+[
+    {
+        "id": "dispatch",
+        "title": "Slack 요청 배정",
+        "summary": "비서가 받은 Message를 즉답과 대기열로 나누는 지점은 dispatch.dispatch다. 수신과 처리는 SQLite를 사이에 두고 분리된다.",
+        "state": "messages.ts로 중복 수신을 막는다. 즉답은 성공한 역할의 본문만 draft에 넣고 pending → done으로 바꾼다. 명령과 장기 작업은 pending → queued로 넘긴다.",
+        "failure": "분류 호출이나 응답 해석이 실패하면 직접 멘션을 사용한다. 지목도 없으면 발송 없이 failed로 기록한다. 개별 즉답 실패 시 담당 봇은 보류 안내만 보내며 다른 역할의 성공은 보존한다.",
+        "spec": "AX-HERMES-03",
+        "tests": [
+            "test_delivery.Quick.test_success_survives_sibling_failure",
+            "test_delivery.Quick.test_legacy_failure_not_shared",
+            "test_team.Delivery.test_failure",
+            "test_team.Delivery.test_draft",
+            "slack.test_slack.SlackTest.test_ack_after_storage"
+        ],
+        "nodes": [
+            [
+                -1,
+                "__main__.listen",
+                "수신 루프",
+                "리스너 잠금을 잡고 수신 콜백과 소비 스레드를 시작한다. publish가 켜져야 시작 시각 이후 글에 발신 함수를 넘긴다."
+            ],
+            [
+                0,
+                "slack.fleet.start",
+                "봇 연결",
+                "역할별 봇의 신원을 확인하고 비서 소켓에만 수신 콜백을 연결한다."
+            ],
+            [
+                1,
+                "slack._listener.process",
+                "이벤트 처리",
+                "Socket Mode 이벤트를 검사하고 저장 콜백이 반환된 다음 ACK를 보낸다.",
+                "소켓 콜백"
+            ],
+            [
+                2,
+                "slack._message",
+                "메시지 검증",
+                "워크스페이스, 채널과 발신자를 확인해 Message 또는 None을 반환한다."
+            ],
+            [
+                2,
+                "journal.Journal.receive",
+                "저널 기록",
+                "fleet의 accept를 거쳐 전달된다. INSERT OR IGNORE 결과로 신규 수신 여부를 알린다.",
+                "수신 콜백"
+            ],
+            [
+                0,
+                "journal.Journal.pending",
+                "처리 대상 조회",
+                "pending 중 시각이 가장 빠른 한 건을 읽는다. 없으면 listen이 잠시 대기한다.",
+                "폴링"
+            ],
+            [
+                0,
+                "dispatch.dispatch",
+                "처리 경로 분기",
+                "전용 명령을 우선 검사한다. 일반 요청은 route 결과 중 roles와 job으로 큐 등록 여부를 정한다."
+            ],
+            [
+                6,
+                "work.command",
+                "명시적 명령",
+                "디자인, 검토, 자료 등록, 조사 등의 요청을 (kind, arg) 튜플로 해석한다."
+            ],
+            [
+                6,
+                "dispatch.route",
+                "역할과 권한",
+                "멘션과 최근 대화를 반영해 roles, job, web, formats를 반환한다. 자동 배정 최대 두 명.",
+                "일반 요청"
+            ],
+            [
+                8,
+                "dispatch.history",
+                "배정 이력 조회",
+                "철회된 기록을 제외하고 같은 스레드의 직전 요청과 역할, 응답을 최대 5건까지 읽는다."
+            ],
+            [
+                9,
+                "journal.Journal.materials",
+                "과거 답변 정제",
+                "원본 행을 수정하지 않고 과거에 저장한 보류 안내를 제외한 초안을 돌려준다."
+            ],
+            [
+                6,
+                "work.enqueue",
+                "장기 작업 등록",
+                "messages 상태 변경이 성공한 경우에만 jobs를 같은 트랜잭션에 기록한다.",
+                "명령 또는 job"
+            ],
+            [
+                6,
+                "runtime.run",
+                "즉답 생성",
+                "담당 역할별 quick=True 호출이다. 루프와 독립 검토를 건너뛴다.",
+                "단순 질문"
+            ],
+            [
+                6,
+                "journal.Journal.finish",
+                "초안 확정",
+                "성공한 답변만 합쳐 pending인 행에 기록한다. post가 있으면 실패한 역할도 HOLD_NOTICE를 보내지만 이 안내는 저장하지 않는다.",
+                "즉답 경로"
+            ],
+            [
+                6,
+                "journal.Journal.failed",
+                "실패 기록",
+                "상위 예외가 발생하면 pending만 failed로 전환한다. 발송 예외는 별도로 처리한다.",
+                "예외"
+            ]
+        ]
+    },
+    {
+        "id": "queue",
+        "title": "대기열과 실패 격리",
+        "summary": "주 스레드가 jobs를 쓰고 소비 스레드가 messages와 조인해 꺼낸다. 일반 작업과 Figma 작업의 진입점이 갈라진다.",
+        "state": "messages와 jobs를 ts로 연결한다. queued 작업은 처리 후 done으로 바뀐다. 완료 전 빠져나온 예외는 held로 격리하고 held_jobs에 예외 유형을 남긴다.",
+        "failure": "일반 명령에서 처리한 오류는 보류 안내와 빈 초안으로 종료한다. 미처리 예외로 격리한 held 작업은 소비 루프와 retry에서 제외한다. 발신 오류가 나도 done을 되돌리지 않는다.",
+        "spec": "AX-HERMES-04",
+        "tests": [
+            "test_delivery.Queue.test_failure_does_not_block_next_job",
+            "test_delivery.Queue.test_failed_digest_does_not_become_draft",
+            "test_delivery.Queue.test_post_error_does_not_reopen_a_completed_job"
+        ],
+        "nodes": [
+            [
+                -1,
+                "work.enqueue",
+                "작업 등록",
+                "pending → queued 변경과 jobs 삽입을 한 번에 수행한다. 상태 변경이 없으면 False를 반환한다."
+            ],
+            [
+                0,
+                "work.consume",
+                "별도 소비 스레드",
+                "listen이 시작한 스레드다. enqueue의 반환값을 받지 않고 DB를 읽는다.",
+                "SQLite 인계"
+            ],
+            [
+                1,
+                "ledger.Ledger.pending",
+                "다음 작업 선택",
+                "messages와 jobs를 ts로 조인한다. 가장 오래된 queued 한 건을 Message와 작업 튜플로 복원한다."
+            ],
+            [
+                1,
+                "worker.eligible",
+                "발신 여부 결정",
+                "since와 메시지 시각을 비교한다. 초안 모드이거나 과거 글이면 post를 넘기지 않는다."
+            ],
+            [
+                1,
+                "work.handle",
+                "상태 재확인",
+                "현재 메시지가 queued인지 다시 확인한다. 실행 중 전파된 예외를 잡아 보류 처리를 요청한 뒤 다시 던진다."
+            ],
+            [
+                4,
+                "work._handle_queued",
+                "작업별 분기",
+                "작업 종류와 업로드 콜백 유무로 경로를 정한다. 일반 명령은 queued → done 전환에 성공한 뒤에만 발신한다."
+            ],
+            [
+                5,
+                "design.design.deliver",
+                "디자인 전용",
+                "전용 Figma 작성과 전달을 수행한다. 여기서 전파되는 예외는 handle의 보류 처리 대상으로 돌아간다.",
+                "design"
+            ],
+            [
+                5,
+                "jobs.deliver",
+                "일반 작업과 조사",
+                "실행 준비, 영속화, 발송을 구분한다. deep은 upload 콜백이 있어야 이 경로를 탄다.",
+                "agent / deep + upload"
+            ],
+            [
+                7,
+                "jobs._prepare",
+                "준비 결과 재사용",
+                "agent는 저장된 결과가 없을 때만 실행한다. deep은 기존 검토 원문이 있는지 먼저 본다."
+            ],
+            [
+                8,
+                "jobs._load",
+                "결과 조회",
+                "runs.results의 JSON을 복원하거나 None을 반환한다.",
+                "agent"
+            ],
+            [
+                8,
+                "jobs._perform",
+                "담당자별 실행",
+                "역할별 결과 또는 실패 단계를 담은 사전을 만든다.",
+                "캐시 미스"
+            ],
+            [8, "jobs._save", "준비 결과 저장", "ts별 최초 결과를 prepared 상태로 저장한다."],
+            [
+                8,
+                "jobs.deep_report",
+                "심층 조사 재사용",
+                "이전에 저장한 검토본이 있으면 반환한다. 없으면 조사 결과를 Ledger에 등록하고 읽어 온다.",
+                "deep"
+            ],
+            [
+                5,
+                "work.execute",
+                "명령 처리",
+                "승인, 브리핑, 등록, 요약 등을 처리한다. 성공한 deep과 digest의 본문만 초안으로 저장할 수 있다.",
+                "나머지 명령"
+            ],
+            [
+                4,
+                "journal.Journal.hold",
+                "미완료 작업 격리",
+                "아직 queued인 행만 held로 바꾸고 같은 트랜잭션에 예외 클래스명을 기록한다. 이미 done인 행은 건드리지 않는다.",
+                "미처리 예외"
+            ]
+        ]
+    },
+    {
+        "id": "runtime",
+        "title": "에이전트 실행 루프",
+        "summary": "일반 업무는 session.converse가 Hermes에 대화 진행을 맡긴다. 부모 프로세스는 모델 결정과 도구 실행을 검증하고 완료된 초안을 다시 검토한다.",
+        "state": "업무마다 Tools를 하나 만든다. decide가 pending을 설정하고 execute가 요청을 대조해 지운다. observations는 독립 검토 자료가 되며 finished와 pending이 완료 조건이다.",
+        "failure": "완료 신호가 없거나 미처리 요청이 남으면 검토를 중단한다. 조사 본문 완성 후 요약만 실패하면 본문을 보존한다. 그 외 오류는 보고서가 없으면 호출자에게 전달한다.",
+        "spec": "AX-HERMES-02",
+        "tests": [
+            "hermes_smoke.Native.test_actual_hermes",
+            "test_runtime.Runtime.test_loop",
+            "test_runtime.Runtime.test_denied"
+        ],
+        "nodes": [
+            [
+                -1,
+                "jobs._perform",
+                "역할별 업무",
+                "요청마다 Provider를 만든다. 주 담당자에게만 공개 조사 주제를 전달하고 역할별 결과와 오류를 모은다."
+            ],
+            [
+                0,
+                "runtime.run",
+                "작업 수명 관리",
+                "ExitStack으로 격리 환경을 정리한다. 반환값은 본문, 변경안과 실행한 도구 목록을 담은 Result다."
+            ],
+            [1, "budget.task", "시간 한도 설정", "역할별 상한과 상위 업무의 남은 시간을 적용한다."],
+            [
+                1,
+                "runtime._drive",
+                "실행 방식 분기",
+                "초기 근거와 요청을 결합한다. 즉답은 모델을 한 번 호출하고 일반 업무는 대화 세션을 시작한다."
+            ],
+            [
+                3,
+                "attention.Context.initial",
+                "근거 초기화",
+                "현재 요청의 스레드와 역할에 맞게 근거를 구성한다."
+            ],
+            [
+                3,
+                "runtime.Result",
+                "즉답 생성",
+                "Provider.__call__이 직접 만든 답변을 Result로 감싼다. 도구 사용과 독립 검토를 건너뛴다.",
+                "quick"
+            ],
+            [
+                3,
+                "session.converse",
+                "Hermes 세션",
+                "메시지 목록을 직접 반복하지 않고 decide와 execute 콜백을 등록한다. 역할 전용 임시 홈에서 자식 프로세스를 시작한다.",
+                "일반 업무"
+            ],
+            [
+                6,
+                "session._serve",
+                "이벤트 처리",
+                "부모가 model, tool, answer 세 종류의 이벤트를 구분한다. answer가 도착하면 초안을 반환한다."
+            ],
+            [
+                7,
+                "runtime.Tools.decide",
+                "행동 결정",
+                "Hermes가 보낸 대화 기록을 받아 다음 도구 또는 완료를 결정한다.",
+                "model 콜백"
+            ],
+            [
+                7,
+                "runtime.Tools.execute",
+                "도구 실행",
+                "대기 중인 요청과 일치할 때만 실제 작업을 수행한다. 결과가 Hermes의 다음 턴으로 돌아간다.",
+                "tool 콜백"
+            ],
+            [
+                3,
+                "runtime._review",
+                "독립 검토",
+                "finished이고 pending이 없는 경우에만 초안과 관찰 결과, 패치를 별도 호출에 넘긴다.",
+                "answer 이후"
+            ],
+            [
+                10,
+                "sandbox.Sandbox.patch",
+                "개발 변경안",
+                "개발 역할이 실제로 격리 공간을 만든 경우에만 패치를 추출한다.",
+                "engineering"
+            ],
+            [
+                10,
+                "providers.Provider.__call__",
+                "검토용 모델",
+                "도구 없이 누락과 출처를 점검한다. 조사 본문과 격리 명령 종료 상태는 검토 뒤 코드에서 추가한다."
+            ]
+        ]
+    },
+    {
+        "id": "session",
+        "title": "Hermes 대화와 도구",
+        "summary": "Hermes 자식 프로세스와 팀 실행기 사이에 전용 소켓을 연다. model은 행동 요청, tool은 실행 결과, answer는 대화 종료를 나타낸다.",
+        "state": "Hermes는 메시지와 tool_call_id를 관리한다. 부모의 Tools는 승인 대기 중인 요청 하나와 실행 기록을 유지한다. 소켓에는 JSON 데이터만 오간다.",
+        "failure": "메시지 크기는 16 MiB로 제한한다. 알 수 없는 이벤트나 끊긴 연결, 비정상 종료는 실패로 처리하고 남은 프로세스는 종료한다.",
+        "spec": "AX-HERMES-02",
+        "tests": [
+            "hermes_smoke.Native.test_actual_hermes",
+            "hermes_smoke.Native.test_subscription",
+            "test_hermes.Guards.test_quota_and_replay"
+        ],
+        "nodes": [
+            [
+                -1,
+                "session.converse",
+                "대화 시작",
+                "임시 홈과 소켓 쌍을 만든다. 부모에 정책과 실행 콜백을 두고 자식에 AX_CHANNEL로 소켓을 넘긴다."
+            ],
+            [
+                0,
+                "session._pair",
+                "통신 채널",
+                "socketpair로 만든 한쪽은 부모 Connection, 다른 쪽은 자식에게 넘길 파일 디스크립터가 된다."
+            ],
+            [
+                0,
+                "session.program",
+                "자식 실행 명령",
+                "격리 모드 인터프리터에서 team.invoke.main을 실행한다. 모델에 호스트 실행 명령을 맡기지 않는다."
+            ],
+            [
+                0,
+                "invoke.main",
+                "Hermes 진입",
+                "AX_CHANNEL이 있으면 Workflow를 만들고 결과를 answer 이벤트로 전송한다.",
+                "자식 프로세스"
+            ],
+            [
+                3,
+                "invoke._run",
+                "대화 진행",
+                "AIAgent.run_conversation의 결과에서 오류와 빈 final_response를 검사한다."
+            ],
+            [
+                4,
+                "invoke._agent",
+                "도구와 미들웨어",
+                "AX 도구를 등록하고 llm_execution에 Workflow.generate를 연결한다. 업무 대화의 최대 반복은 12회다."
+            ],
+            [
+                5,
+                "invoke.Workflow.generate",
+                "모델 응답 변환",
+                "부모가 정한 action이 finish면 본문을 반환한다. 그 외에는 함수명과 인자, 고유 ID를 갖는 tool call을 만든다.",
+                "모델 콜백"
+            ],
+            [
+                6,
+                "invoke.Workflow.ask",
+                "결정 요청",
+                "대화 메시지를 model 이벤트로 전송하고 부모의 결정을 기다린다."
+            ],
+            [
+                5,
+                "invoke.Workflow.register.execute",
+                "실행 요청",
+                "Hermes가 등록 도구를 호출하면 action과 인자를 묶어 부모에 tool 이벤트로 보낸다.",
+                "등록한 도구 콜백"
+            ],
+            [
+                0,
+                "session._serve",
+                "부모 이벤트 루프",
+                "프롬프트 전송 후 소켓을 읽는다. model과 tool은 응답을 돌려주고 answer는 루프를 종료한다.",
+                "부모 프로세스"
+            ],
+            [
+                9,
+                "runtime.Tools.decide",
+                "행동 결정",
+                "대화 기록을 모델에 전달하고 구조화된 요청을 검증한다.",
+                "model"
+            ],
+            [
+                9,
+                "runtime.Tools.execute",
+                "검증 후 실행",
+                "부모가 기억한 요청과 대조한 뒤 실제 도구 결과를 반환한다.",
+                "tool"
+            ]
+        ]
+    },
+    {
+        "id": "roles",
+        "title": "Hermes 역할 설정",
+        "summary": "역할 문서와 공통 정책으로 SOUL.md를 구성한다. 일반 업무는 AX 도구 7개, 분류·즉답·검토는 도구 0개로 시작한다.",
+        "state": "기본 역할 홈은 profiles.initialize가 준비한다. 대화 세션은 임시 폴더에 같은 역할 설정과 ax-work 스킬을 설치하고 종료 후 폐기한다.",
+        "failure": "역할 홈 경로가 링크로 바뀌었거나 도구 이름이 중복되거나 예상 목록이 다르면 중단한다. 업무용 스킬을 읽을 수 없어도 대화를 시작하지 않는다.",
+        "spec": "AX-HERMES-01",
+        "tests": [
+            "test_hermes.Homes.test_settings",
+            "test_hermes.Guards.test_exact_tools",
+            "test_hermes.Guards.test_collision"
+        ],
+        "nodes": [
+            [
+                -1,
+                "session.converse",
+                "역할별 임시 홈",
+                "한 업무가 시작될 때 임시 홈을 만들고 HOME과 HERMES_HOME을 지정한다."
+            ],
+            [
+                0,
+                "profiles.install_role",
+                "역할 파일 설치",
+                "역할 홈 아래에 SOUL.md, config.yaml과 skills/ax-work/SKILL.md를 쓴다. 기존 역할 홈 초기화도 이 함수를 쓴다."
+            ],
+            [
+                1,
+                "profiles.soul",
+                "정체성 구성",
+                "worker가 roles 폴더에서 읽은 역할 이름과 업무, 공통 정책을 한 문서로 만든다."
+            ],
+            [
+                0,
+                "invoke.main",
+                "실행 모드 선택",
+                "AX_CHANNEL이 있으면 업무 대화로 시작한다. 별도 단발 호출은 표준 입력만 읽는다.",
+                "자식 프로세스"
+            ],
+            [3, "invoke._run", "응답 검사", "에이전트를 만들고 완료 응답을 검사한다."],
+            [
+                4,
+                "invoke._agent",
+                "허용 범위 설정",
+                "개인 메모리와 배경 검토를 끈다. 역할 정체성을 로드하고 업무 경로에만 스킬을 적용한다."
+            ],
+            [
+                5,
+                "invoke.Workflow.register",
+                "도구 7개 등록",
+                "FIELDS에 정의된 search, read, app, shell, delegate, web, open을 ax_ 접두어로 등록한다.",
+                "업무 전용"
+            ],
+            [
+                5,
+                "invoke._skill",
+                "스킬 확인",
+                "ax-work 하나만 성공적으로 로드됐는지 확인한다.",
+                "업무 전용"
+            ],
+            [
+                5,
+                "invoke.check_tools",
+                "도구 대조",
+                "실제 도구의 수와 이름 집합이 허용 목록과 모두 일치해야 한다."
+            ]
+        ],
+        "resources": [
+            "team/roles/config.yaml",
+            "team/skills/ax-work/SKILL.md",
+            "team/roles/policy.md",
+            "team/roles/secretary.md",
+            "team/roles/engineering.md",
+            "team/roles/research.md",
+            "team/roles/product.md",
+            "team/roles/ux.md"
+        ]
+    },
+    {
+        "id": "guards",
+        "title": "도구 승인과 제한",
+        "summary": "모델이 제안한 행동을 부모가 검증한다. Hermes가 전달한 인자가 승인한 내용과 같을 때만 도구를 실행한다.",
+        "state": "한 작업의 도구 호출은 최대 10회다. shell 7회, delegate 2회, web 1회, open 2회까지 허용한다. actions는 시도를, observations는 반환된 결과를 남긴다.",
+        "failure": "처리 중 새 결정, 임의 필드, 잘못된 타입, 연속된 동일 명령을 거부한다. 허용된 공개 조사에서 문자열 query가 들어오면 버리고 사용자 요청에서 정한 topic만 쓴다.",
+        "spec": "AX-HERMES-08",
+        "tests": [
+            "test_hermes.Guards.test_strict_arguments",
+            "test_hermes.Guards.test_web_query_never_overrides_topic",
+            "test_hermes.Guards.test_research_threshold_checks_web_arguments"
+        ],
+        "nodes": [
+            [-1, "session._serve", "요청 수신", "Hermes가 보내는 이벤트 종류로 콜백을 구분한다."],
+            [
+                0,
+                "runtime.Tools.decide",
+                "후속 행동 선택",
+                "공개 조사 결과가 필요하면 조기 종료를 막는다. finish 시 본문을 확인하고 finished를 설정한다.",
+                "model"
+            ],
+            [
+                1,
+                "providers.Provider.turn",
+                "모델 선택",
+                "기본 구독 모델 또는 허용된 개발 전용 모델을 호출한다.",
+                "Provider"
+            ],
+            [1, "runtime.parse", "응답 파싱", "JSON 객체와 문자열 action을 요구한다."],
+            [
+                1,
+                "runtime.Tools._validate",
+                "요청 검증",
+                "허용 필드와 타입을 대조하고 중복 행동을 차단한다. 반환된 요청을 decide가 pending에 저장한다.",
+                "도구 요청"
+            ],
+            [
+                0,
+                "runtime.Tools.execute",
+                "요청 대조",
+                "plan을 제외한 인자가 일치해야 한다. pending을 지우고 도구 실행 전후로 남은 시간을 검사한다.",
+                "tool"
+            ],
+            [
+                5,
+                "runtime.Tools._call",
+                "도구별 분기",
+                "행동별 횟수를 확인한 뒤 내부 조회, 명령, 자문, 웹 작업 중 하나를 실행한다."
+            ],
+            [
+                6,
+                "attention.Context.search",
+                "내부 검색",
+                "팀 문맥에서 필요한 근거를 추가로 찾는다.",
+                "search"
+            ],
+            [
+                6,
+                "runtime.Tools._advise",
+                "다른 역할 자문",
+                "자기 자신에게 자문하지 않는다. 초안을 제외한 초기 근거를 전달한다.",
+                "delegate"
+            ],
+            [
+                6,
+                "inquiry.run",
+                "공개 근거 수집",
+                "topic이 있어야 한다. 페이지 열기 시도 목록을 urls에 누적한다.",
+                "web"
+            ],
+            [
+                6,
+                "runtime._open",
+                "페이지 재조회",
+                "기록된 URL을 대상으로 텍스트 형식을 확인하고 최대 10,000자를 반환한다.",
+                "open"
+            ]
+        ]
+    },
+    {
+        "id": "provider",
+        "title": "모델 선택과 검토",
+        "summary": "Provider.turn은 행동 결정용 호출이고 Provider.__call__은 즉답·자문·검토용 호출이다. 같은 역할이라도 경로가 다르다.",
+        "state": "요청자의 소유자 설정을 Provider 생성 시 확인한다. 업무 대화는 역할 지침을 적용한 Hermes 메시지를 전달하고 단발 호출은 별도로 역할 지침을 적용한다.",
+        "failure": "소유자 설정, 모델 세션, 반환 모델과 종료 코드를 확인한다. Claude 오류가 나도 같은 요청을 다른 모델에 다시 보내지 않는다.",
+        "spec": "AX-RUN-04",
+        "tests": [
+            "test_runtime.Runtime.test_provider_scope",
+            "test_runtime.Runtime.test_model",
+            "hermes_smoke.Native.test_subscription"
+        ],
+        "nodes": [
+            [
+                -1,
+                "jobs._perform",
+                "요청별 모델 구성",
+                "기본 모델과 원 요청으로 Provider를 만들고 각 역할 실행에 주입한다."
+            ],
+            [
+                0,
+                "providers.Provider.__init__",
+                "제공자 초기화",
+                "요청자 신원과 설정으로 개발 전용 경로 사용 여부를 고정한다."
+            ],
+            [
+                1,
+                "providers._enabled",
+                "소유자 확인",
+                "팀, 채널, 설정 파일 권한, owner와 enabled를 확인한다."
+            ],
+            [
+                0,
+                "providers.Provider.turn",
+                "행동 결정",
+                "소유자의 개발 업무가 아니고 Subscription이면 Codex를 직접 호출한다.",
+                "실행 중 decide"
+            ],
+            [
+                3,
+                "codex.complete",
+                "구독 모델 실행",
+                "필요한 환경 변수만 넘기고 표준 출력과 종료 코드를 확인한다.",
+                "Subscription"
+            ],
+            [
+                4,
+                "codex.command",
+                "명령 구성",
+                "모델 호출은 기본적으로 웹 검색이 꺼져 있다. 별도 공개 조사에서만 live를 지정한다."
+            ],
+            [
+                3,
+                "providers.claude",
+                "개발 전용 모델",
+                "행동 결정은 Hermes의 메시지를 그대로 전달한다. 단발 호출에서는 soul을 앞에 붙여 이 함수를 사용한다.",
+                "소유자 개발 업무"
+            ],
+            [
+                0,
+                "providers.Provider.__call__",
+                "도구 없는 검토",
+                "기본 모델로 검토하거나 소유자의 개발 요청은 Claude로 처리한다.",
+                "실행 후 _review"
+            ],
+            [
+                7,
+                "model.Hermes.__call__",
+                "단발 하위 프로세스",
+                "역할별 환경에서 표준 입력으로 요청을 보내고 마지막 JSON 줄을 읽는다.",
+                "기본 모델"
+            ],
+            [
+                8,
+                "invoke.main",
+                "단발 실행",
+                "AX_CHANNEL이 없으면 Workflow 없이 실행한다. 구독 경로는 subscription 미들웨어를 사용한다.",
+                "자식 프로세스"
+            ]
+        ]
+    },
+    {
+        "id": "sandbox",
+        "title": "격리 실행과 패치",
+        "summary": "Hermes의 shell 요청을 Docker 사본에서 실행한다. Engineering은 team 구현과 테스트, 검증 자료를 받고 허용된 소스 변경만 패치로 반환한다.",
+        "state": "작업별 Sandbox가 첫 명령에서 시작된다. before는 허용 소스만 보존한다. 검증 전용 자료는 비교 대상에서 제외하며 ExitStack 종료 시 컨테이너를 제거한다.",
+        "failure": "이미지나 사본 준비 실패 시 호스트 실행으로 우회하지 않는다. 명령의 비정상 종료는 관찰값으로 돌려주고 Docker 실행 예외는 컨테이너를 정리한 뒤 전달한다.",
+        "spec": "AX-HERMES-06",
+        "tests": [
+            "sandbox.test_project.Project.test_access",
+            "sandbox.test_project.Project.test_validation_excluded_from_patch",
+            "sandbox.test_project.MapInputs.test_full_project",
+            "sandbox.test_project.MapInputs.test_tampering",
+            "sandbox.test_sandbox.Safety.test_cli_failure_and_close"
+        ],
+        "nodes": [
+            [
+                -1,
+                "runtime._drive",
+                "도구와 검토 연결",
+                "Hermes에 결정과 실행 콜백을 넘긴다. 완료 신호가 있고 대기 중인 요청이 없어야 검토로 넘어간다."
+            ],
+            [
+                0,
+                "session.converse",
+                "도구 대화 실행",
+                "승인한 호출이 실제 실행 콜백으로 전달되는 경계다. 단순 질문은 건너뛴다.",
+                "일반 업무"
+            ],
+            [
+                1,
+                "session._serve",
+                "호출 이벤트 수신",
+                "도구 실행 메시지의 인자를 execute에 넘기고 반환한 관찰값을 세션에 보낸다."
+            ],
+            [
+                2,
+                "runtime.Tools.execute",
+                "요청 일치 확인",
+                "대기 중인 요청과 인자를 대조한다. 실행 전후에 기한을 확인하고 결과를 관찰 목록에 쌓는다.",
+                "Hermes 콜백"
+            ],
+            [
+                3,
+                "runtime.Tools._call",
+                "명령 횟수 제한",
+                "shell은 최대 7회다. 첫 명령에서 작업 공간을 열고 이후 명령은 같은 공간을 사용한다.",
+                "shell"
+            ],
+            [
+                4,
+                "sandbox.Sandbox.__enter__",
+                "작업 공간 준비",
+                "사본에서 패치 비교용 원본을 추린다. 이미지 식별자를 검사하고 컨테이너에 파일을 주입한다.",
+                "첫 명령"
+            ],
+            [
+                5,
+                "sandbox.source.snapshot",
+                "복사 범위 선택",
+                "engineering과 support를 모두 켠 경우에만 팀 소스와 검사 자료를 함께 넣는다. 파일 개수와 전체 크기를 검사한다."
+            ],
+            [
+                6,
+                "sandbox.code_map.attach",
+                "검증 자료 대조",
+                "AX-HERMES-07에 따라 검증 전용 자료의 해시를 대조한다.",
+                "개발 검증용"
+            ],
+            [5, "sandbox.options", "컨테이너 정책", "역할에 맞춰 격리 실행 옵션을 구성한다."],
+            [
+                4,
+                "sandbox.Sandbox.run",
+                "명령 실행",
+                "입력 길이와 널 문자를 검사하고 명령 종료 코드와 출력을 하나의 문자열로 반환한다."
+            ],
+            [
+                9,
+                "sandbox.Sandbox._exec",
+                "컨테이너 호출",
+                "작업 디렉터리를 고정하고 Docker 예외가 나면 자원을 정리한다."
+            ],
+            [
+                0,
+                "runtime._review",
+                "변경안 검토",
+                "개발 역할이 작업 공간을 사용한 경우에만 패치를 추출한다. 검토 입력에는 앞 16,000자를 넣고 결과에는 전체 패치를 담는다.",
+                "도구 대화 완료"
+            ],
+            [
+                11,
+                "sandbox.Sandbox.patch",
+                "변경안 추출",
+                "컨테이너의 작업 후 소스를 읽는다. 개발 역할이 아니면 빈 문자열을 반환한다.",
+                "개발 역할"
+            ],
+            [
+                12,
+                "sandbox.source.changes",
+                "변경 범위 검증",
+                "전후 파일의 경로와 내용을 검증하고 크기 제한 안에서 unified diff를 만든다."
+            ]
+        ]
+    },
+    {
+        "id": "validation",
+        "title": "격리 사본 검증",
+        "summary": "Engineering 사본에는 승인된 ZIP에서 검증한 지도를 제공한다. 로컬 지도는 저장할 때마다 독립적으로 갱신된다.",
+        "state": "검증 사본에는 지도 HTML과 .ade/code-map 아래의 입력 JSON이 포함된다. 변경안을 비교할 때는 허용된 소스 파일만 남긴다.",
+        "failure": "HTML이나 입력 내용이 승인된 해시와 다르거나 검증 파일이 빠지면 사본 준비를 중단한다. 코드 지도와 입력은 각각 768 KiB, 전체 사본은 2 MiB 이내로 제한한다.",
+        "spec": "AX-HERMES-07",
+        "tests": [
+            "sandbox.test_project.MapInputs.test_full_project",
+            "sandbox.test_project.MapInputs.test_missing_pins",
+            "sandbox.test_project.MapInputs.test_changed_html_not_allowed",
+            "sandbox.smoke.ProjectQA.test_all_criteria",
+            "sandbox.test_project.MapInputs.test_reviewed_archive"
+        ],
+        "nodes": [
+            [
+                -1,
+                "sandbox.Sandbox.__enter__",
+                "사본 요청",
+                "개발 역할에서만 engineering과 support를 함께 활성화한다."
+            ],
+            [
+                0,
+                "sandbox.source.snapshot",
+                "검증 범위 결정",
+                "프로젝트 파일을 수집한 후 검증 자료를 추가하고 전체 크기와 파일 수를 검사한다."
+            ],
+            [
+                1,
+                "sandbox.source._walk",
+                "경로 제한",
+                "허용된 소스와 검증에 필요한 경로만 순회한다."
+            ],
+            [
+                1,
+                "sandbox.source.clean",
+                "일반 소스 검사",
+                "형식과 크기를 확인하고 민감한 값이 의심되는 파일을 걸러낸다."
+            ],
+            [
+                1,
+                "sandbox.code_map.attach",
+                "지도 자료 추가",
+                "버전과 승인 목록을 대조하고 검증된 HTML, 입력 JSON, 템플릿과 기능 정의 세 파일을 사본에 넣는다.",
+                "개발 검증용"
+            ],
+            [
+                4,
+                "sandbox.code_map._reviewed",
+                "승인본 조회",
+                "ZIP 전체의 해시를 먼저 확인한다. 고정한 파일 다섯 개만 허용하며 자동 갱신한 로컬 HTML은 읽지 않는다.",
+                "호스트"
+            ],
+            [
+                5,
+                "sandbox.code_map._read",
+                "파일 경계 확인",
+                "단일 일반 파일인지 확인한다. 심볼릭 링크와 하드 링크를 거부하고 크기를 제한한다."
+            ],
+            [
+                4,
+                "sandbox.code_map._verified",
+                "해시 대조",
+                "HTML을 먼저 검사한다. 입력을 복원한 뒤 같은 함수로 입력 해시도 검사한다."
+            ],
+            [
+                4,
+                "sandbox.code_map._reference",
+                "검증 입력 복원",
+                "호스트는 검증된 HTML에서 소스와 명세 제목을 꺼낸다. 컨테이너는 제공된 기준 사본에서 읽는다."
+            ]
+        ]
+    },
+    {
+        "id": "delivery",
+        "title": "결과 저장과 발송",
+        "summary": "생성 결과를 먼저 저장하고, 발송 권한을 한 번만 확보한 뒤 파일과 답변을 원 스레드로 보낸다.",
+        "state": "runs.delivery는 prepared → claimed → local 또는 posted로 바뀐다. messages.done은 실행 종료를 뜻하며 실제 발송 성공을 보장하지 않는다.",
+        "failure": "발신 모드에서 파일 변환 실패는 render_failed, 첨부 결과 불명은 upload_uncertain으로 기록한다. 답변 전송까지 실패하면 post_uncertain이 우선한다. done 작업은 자동 재발송하지 않는다.",
+        "spec": "AX-RUN-03",
+        "tests": [
+            "test_runtime.Runtime.test_delivery",
+            "test_runtime.Runtime.test_no_upload",
+            "test_runtime.Runtime.test_private_by_default"
+        ],
+        "nodes": [
+            [
+                -1,
+                "jobs.deliver",
+                "전달 조율",
+                "준비와 저장을 마치고 done 전환에 성공한 호출만 외부 발신 단계로 들어간다."
+            ],
+            [
+                0,
+                "jobs._prepare",
+                "결과와 형식 결정",
+                "agent는 runs의 기존 결과를 우선하고 deep은 deep_report에서 검토본을 찾는다. 역할별 결과와 출력 형식을 반환한다."
+            ],
+            [
+                0,
+                "jobs._persist",
+                "검토본과 상태 저장",
+                "성공한 역할의 본문만 합친다. messages를 done으로 바꾼 경우에만 같은 트랜잭션에서 runs를 claimed로 갱신한다."
+            ],
+            [
+                2,
+                "ledger.Ledger.create",
+                "검토 ID 생성",
+                "메시지와 본문을 연결해 검토 가능한 결과를 보존한다.",
+                "본문 있음"
+            ],
+            [
+                2,
+                "deliverables.render",
+                "파일 변환",
+                "명시한 형식이 없고 본문이 3,400자를 넘으면 md가 기본이다. 첨부 금지 요청이 우선한다.",
+                "첨부 허용"
+            ],
+            [
+                4,
+                "deliverables._build",
+                "내용 생성",
+                "형식에 따라 출력 파일과 패치 바이트를 준비한다."
+            ],
+            [
+                4,
+                "deliverables._store",
+                "결과물 보존",
+                "이미 생성된 묶음이 있으면 파일을 확인하고 지문이 다를 때 덮어쓰지 않는다."
+            ],
+            [
+                0,
+                "jobs._deliver_prepared",
+                "발송 결과 관리",
+                "post가 없으면 local로 종료한다. 발신 시 파일을 먼저 올린 뒤 각 역할의 결과나 오류 안내를 보내고 최종 상태를 기록한다.",
+                "done 전환 성공"
+            ],
+            [
+                7,
+                "slack.fleet.Fleet.upload",
+                "비서 명의 첨부",
+                "비서의 클라이언트와 원 메시지를 전달한다.",
+                "upload 콜백"
+            ],
+            [
+                8,
+                "deliverables.upload",
+                "파일 전송",
+                "원 스레드, 파일 무결성과 Slack 응답을 검사한다."
+            ],
+            [7, "slack.fleet.Fleet.post", "역할별 답변", "역할별 봇 세션을 선택한다.", "post 콜백"],
+            [
+                10,
+                "slack._Session.post",
+                "스레드 기록",
+                "채널과 스레드가 유효한지 확인하고 Slack에 답변을 보낸다."
+            ]
+        ]
+    }
+]

@@ -1,0 +1,2018 @@
+<!doctype html>
+<html lang="ko">
+    <head>
+        <meta name="map-build" content="ax-AX_LIVE_ID" />
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Academy-AX · 코드 지도</title>
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+            :root {
+                --ink: #18273c;
+                --soft: #52637b;
+                --accent: #2457cd;
+                --line: #dce3ed;
+                --sky: #eef4ff;
+                --mono: ui-monospace, Menlo, Consolas, monospace;
+            }
+            body {
+                margin: 0;
+                background: #f6f8fc;
+                color: var(--ink);
+                font:
+                    14px/1.58 -apple-system,
+                    BlinkMacSystemFont,
+                    'Apple SD Gothic Neo',
+                    sans-serif;
+                word-break: keep-all;
+                overflow-wrap: anywhere;
+                letter-spacing: -0.018em;
+            }
+            button,
+            input {
+                font: inherit;
+                color: inherit;
+            }
+            button {
+                cursor: pointer;
+                background: none;
+                text-align: left;
+                border: none;
+                padding: 0;
+            }
+            a {
+                color: var(--accent);
+                text-decoration: none;
+            }
+            button:hover,
+            a:hover {
+                color: var(--accent);
+                text-decoration: underline;
+            }
+            :focus-visible {
+                outline: 3px solid #ffa32b;
+                outline-offset: 1px;
+            }
+            header,
+            .flex,
+            .line {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+            }
+            header {
+                height: 64px;
+                background: white;
+                padding: 0 23px;
+                border-bottom: 1px solid var(--line);
+            }
+            header b {
+                font-size: 19px;
+                letter-spacing: -0.045em;
+            }
+            header b:before {
+                content: '↳';
+                background: #2457cd;
+                color: white;
+                border-radius: 8px;
+                padding: 4px 9px;
+                margin-right: 10px;
+            }
+            header a {
+                margin-left: auto;
+                font-size: 13px;
+            }
+            #revision {
+                font-size: 11px;
+                color: #116450;
+                background: #e5f7ed;
+                padding: 3px 7px;
+                border-radius: 6px;
+                white-space: nowrap;
+                overflow: hidden;
+                display: inline-block;
+                vertical-align: middle;
+            }
+            code,
+            .mono,
+            #path,
+            #symbol,
+            .call strong,
+            #results button,
+            #tests button,
+            .link {
+                font: 12px/1.55 var(--mono);
+                letter-spacing: 0;
+            }
+            .layout {
+                display: grid;
+                grid-template-columns: 218px minmax(0, 1fr);
+                height: calc(100dvh - 64px);
+            }
+            aside {
+                background: white;
+                border-right: 1px solid var(--line);
+                padding: 16px 12px;
+                overflow: auto;
+            }
+            h1,
+            h2,
+            p,
+            h3 {
+                margin: 0;
+            }
+            h1 {
+                font-size: 25px;
+                letter-spacing: -0.05em;
+            }
+            h2 {
+                font-size: 16px;
+            }
+            h3 {
+                font-size: 13px;
+            }
+            p {
+                color: var(--soft);
+            }
+            #features h3 {
+                margin: 16px 10px 6px;
+                color: #697991;
+                font-size: 12px;
+            }
+            .feature {
+                display: flex;
+                align-items: center;
+                gap: 9px;
+                padding: 7px 10px;
+                width: 100%;
+                border-radius: 7px;
+                font-weight: 550;
+                font-size: 13.5px;
+            }
+            .feature code {
+                color: #7385a0;
+                font-size: 11px;
+            }
+            .feature[aria-pressed='true'] {
+                background: var(--sky);
+                color: var(--accent);
+                font-weight: 700;
+            }
+            #kind {
+                color: var(--accent);
+                font-weight: 700;
+            }
+            #summary {
+                white-space: pre-line;
+                max-height: 12vh;
+                overflow: auto;
+                font-size: 14px;
+                margin-top: 4px;
+            }
+            #summary,
+            #description,
+            #state,
+            #failure,
+            h1,
+            #discovery {
+                overflow-wrap: anywhere;
+            }
+            #state,
+            #failure {
+                white-space: pre-line;
+            }
+            #discovery {
+                padding: 8px;
+                font-size: 13px;
+            }
+            #discovery details {
+                margin-top: 6px;
+            }
+            .discovered {
+                display: block;
+                text-align: left;
+                width: 100%;
+                padding: 6px;
+                color: var(--soft);
+                border-radius: 6px;
+            }
+            .discovered[aria-pressed='true'] {
+                background: var(--sky);
+                color: var(--accent);
+            }
+            #story {
+                padding: 0 16px 16px;
+            }
+            #story article {
+                margin-top: 14px;
+                padding: 12px;
+                border-left: 3px solid #45a996;
+                border-radius: 6px;
+                background: #f3faf8;
+            }
+            #story article h3 {
+                color: #13675f;
+                margin-bottom: 5px;
+            }
+            #story article button {
+                margin: 2px 6px 2px 0;
+                font-size: 12px;
+            }
+            #story button {
+                margin: 14px 0 5px;
+                font-weight: 700;
+            }
+            #story p,
+            #design p {
+                font-size: 14px;
+                margin-bottom: 8px;
+                overflow-wrap: anywhere;
+            }
+            #search {
+                width: 100%;
+                min-width: 0;
+                border: 1px solid #cdd6e4;
+                border-radius: 8px;
+                padding: 9px 10px;
+                background: #f9fbff;
+                font-size: 13px;
+            }
+            #results {
+                max-height: 48vh;
+                overflow: auto;
+            }
+            #results button {
+                display: block;
+                width: 100%;
+                padding: 8px;
+                border-bottom: 1px solid var(--line);
+                overflow-wrap: anywhere;
+            }
+            #results button:hover {
+                background: var(--sky);
+            }
+            #results p,
+            aside > p {
+                padding: 8px;
+                font-size: 12px;
+            }
+            main {
+                min-width: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 15px;
+                padding: 18px 20px 20px;
+                overflow: hidden;
+            }
+            .line {
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 6px;
+            }
+            #spec {
+                font-size: 12px;
+                color: var(--accent);
+            }
+            .grid {
+                display: grid;
+                grid-template-columns: minmax(350px, 0.94fr) minmax(0, 1.2fr);
+                gap: 16px;
+                min-height: 0;
+                flex: 1;
+            }
+            .panel {
+                background: white;
+                border: 1px solid var(--line);
+                border-radius: 14px;
+                overflow: auto;
+                min-width: 0;
+            }
+            .head {
+                position: sticky;
+                top: 0;
+                z-index: 1;
+                background: white;
+                border-bottom: 1px solid var(--line);
+                padding: 13px 17px;
+            }
+            small {
+                color: var(--soft);
+                font-size: 12px;
+            }
+            #units,
+            #siblings {
+                padding: 12px 16px;
+                background: #eff8f6;
+                border-bottom: 1px solid #d9eae6;
+            }
+            #units h3,
+            #siblings h3 {
+                color: #126358;
+                margin-bottom: 5px;
+            }
+            #units button,
+            #siblings button {
+                background: white;
+                color: #11665b;
+                border: 1px solid #bddbd4;
+                border-radius: 6px;
+                padding: 4px 8px;
+                font-size: 12px;
+                margin: 2px 4px 2px 0;
+                overflow-wrap: anywhere;
+            }
+            #units button[aria-pressed='true'],
+            #siblings button[aria-pressed='true'] {
+                background: #13675f;
+                color: white;
+            }
+            #siblings {
+                border-radius: 9px;
+                margin-bottom: 10px;
+            }
+            #summary b {
+                color: #203857;
+            }
+            #summary.ai {
+                max-height: 20vh;
+            }
+            #tree .linked:not([aria-pressed='true']) {
+                border-left: 3px solid #45a996;
+                background: #f8fffd;
+            }
+            #tree {
+                padding: 14px;
+                background:
+                    radial-gradient(#d8e1ee 0.7px, transparent 0.9px) 0 0/14px 14px,
+                    #f9fbff;
+            }
+            ul {
+                list-style: none;
+                padding: 0;
+                margin: 0;
+            }
+            ul ul {
+                padding-left: 17px;
+            }
+            li {
+                position: relative;
+                padding-top: 7px;
+            }
+            #tree > li {
+                padding: 0;
+            }
+            li li:before,
+            li li:after {
+                content: '';
+                position: absolute;
+                left: -11px;
+                background: #94acd0;
+            }
+            li li:before {
+                width: 1.5px;
+                top: 0;
+                bottom: 0;
+            }
+            li li:last-child:before {
+                height: 36px;
+            }
+            li li:after {
+                height: 1.5px;
+                top: 35px;
+                width: 10px;
+            }
+            .call {
+                background: white;
+                border: 1px solid #d0dbea;
+                border-radius: 8px;
+                width: 100%;
+                display: block;
+                padding: 7px 11px;
+                box-shadow: 0 2px 4px #0a284306;
+                position: relative;
+            }
+            .call:hover {
+                border-color: #7e9deb;
+                text-decoration: none;
+            }
+            .call[aria-pressed='true'] {
+                background: #eaf1ff;
+                border-color: #3866d8;
+                box-shadow: inset 3px 0 #3866d8;
+                color: #1645af;
+            }
+            .call b {
+                font-size: 13px;
+            }
+            .call strong {
+                display: block;
+                font-size: 12px;
+                color: #3e5676;
+            }
+            .call span {
+                color: #0b7167;
+                font-size: 11.5px;
+            }
+            .call em {
+                font: 11px var(--mono);
+                color: #74869e;
+                margin-right: 7px;
+            }
+            #inspector {
+                padding: 18px;
+            }
+            #symbol {
+                font-size: 17px;
+                font-weight: 700;
+                color: #173a8a;
+            }
+            #path {
+                color: var(--soft);
+                display: inline-block;
+                margin: 3px 0 9px;
+            }
+            #description {
+                font-size: 14px;
+                color: var(--ink);
+            }
+            #related,
+            .links {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 5px;
+                margin-top: 9px;
+                align-items: center;
+            }
+            .chip {
+                color: var(--accent);
+                font-size: 12px;
+                padding: 3px 8px;
+                border-radius: 6px;
+                background: var(--sky);
+            }
+            #source {
+                background: #122035;
+                border-radius: 10px;
+                margin-top: 14px;
+                overflow: hidden;
+            }
+            .toolbar {
+                padding: 8px 13px;
+                background: #20314b;
+                color: #c8d9f2;
+                font-size: 12px;
+            }
+            .toolbar button:hover {
+                color: white;
+            }
+            #code {
+                max-height: clamp(215px, 34vh, 530px);
+                overflow: auto;
+                display: flex;
+                padding: 12px 0;
+            }
+            pre {
+                margin: 0;
+                font: 12.5px/1.75 var(--mono);
+                letter-spacing: 0;
+                tab-size: 4;
+            }
+            #nums {
+                text-align: right;
+                white-space: pre;
+                padding: 0 12px;
+                color: #839aba;
+                user-select: none;
+                position: sticky;
+                left: 0;
+                background: #122035;
+            }
+            #source pre {
+                color: #e5edfa;
+                padding-right: 15px;
+            }
+            #code .kw {
+                color: #91c2ff;
+            }
+            #code .str {
+                color: #9ee2b9;
+            }
+            #code .comment {
+                color: #b1b9c9;
+            }
+            .group {
+                padding-top: 15px;
+                margin-top: 15px;
+                border-top: 1px solid var(--line);
+            }
+            .group p {
+                font-size: 13.5px;
+                margin-top: 5px;
+            }
+            #tests button,
+            .link {
+                display: block;
+                color: #2559be;
+                max-width: 100%;
+                overflow-wrap: anywhere;
+                padding: 3px 0;
+            }
+            #tests {
+                margin-top: 6px;
+            }
+            #failure {
+                border-left: 3px solid #eeae64;
+                padding-left: 10px;
+            }
+            details {
+                margin-top: 12px;
+            }
+            summary {
+                cursor: pointer;
+                font-weight: 600;
+            }
+            #files {
+                max-height: 45vh;
+                overflow: auto;
+            }
+            #files button {
+                width: 100%;
+                text-align: left;
+                font-size: 11.5px;
+                margin: 3px 0;
+            }
+            #module {
+                background: #f3f6fb;
+                padding: 10px;
+                border-radius: 8px;
+            }
+            body.wide .grid {
+                grid-template-columns: 1fr;
+            }
+            @media (min-width: 921px) {
+                body.wide #flow {
+                    display: none;
+                }
+            }
+            body.wide #code {
+                max-height: 60vh;
+            }
+            @media (max-width: 1120px) {
+                .layout {
+                    grid-template-columns: 185px minmax(0, 1fr);
+                }
+                main {
+                    padding: 12px;
+                }
+                .grid {
+                    gap: 10px;
+                    grid-template-columns: minmax(300px, 0.9fr) minmax(0, 1.1fr);
+                }
+                .feature {
+                    font-size: 12.5px;
+                    padding: 7px 4px;
+                }
+                ul ul {
+                    padding-left: 14px;
+                }
+            }
+            @media (max-width: 920px) {
+                header {
+                    padding: 0 12px;
+                    height: 55px;
+                    gap: 8px;
+                }
+                header b {
+                    font-size: 16px;
+                }
+                header a {
+                    font-size: 12px;
+                }
+                .layout,
+                .grid {
+                    display: block;
+                    height: auto;
+                }
+                aside {
+                    padding: 10px 12px;
+                    border-right: none;
+                    border-bottom: 1px solid var(--line);
+                }
+                #features {
+                    display: flex;
+                    gap: 5px;
+                    overflow: auto;
+                    padding-top: 8px;
+                }
+                #features h3,
+                aside > p {
+                    display: none;
+                }
+                .feature {
+                    flex: none;
+                    width: auto;
+                    padding: 6px 8px;
+                }
+                main {
+                    overflow: visible;
+                }
+                #tree {
+                    max-height: 42vh;
+                    overflow: auto;
+                }
+                .head {
+                    position: static;
+                }
+                #inspector {
+                    margin-top: 10px;
+                    padding: 13px;
+                }
+                #code {
+                    max-height: 42vh;
+                }
+                #wide,
+                header .label {
+                    display: none;
+                }
+                h1 {
+                    font-size: 22px;
+                }
+                #symbol {
+                    font-size: 15px;
+                }
+            }
+
+            .call {
+                scroll-margin-top: 105px;
+            }
+            #modules {
+                padding: 12px 14px;
+            }
+            #modules article {
+                border: 1px solid var(--line);
+                border-radius: 10px;
+                margin-bottom: 10px;
+                overflow: hidden;
+            }
+            #modules article > button {
+                background: #eff4fc;
+                display: block;
+                width: 100%;
+                padding: 10px;
+                color: #224b9c;
+                font: 600 13px var(--mono);
+            }
+            #modules article > div {
+                padding: 10px 12px;
+            }
+            #modules .link {
+                color: #344764;
+            }
+            .tabs {
+                display: flex;
+                gap: 5px;
+                background: #eef2f9;
+                border-radius: 8px;
+                padding: 3px;
+            }
+            .tabs button {
+                padding: 4px 9px;
+                border-radius: 6px;
+                font-size: 13px;
+                font-weight: 600;
+            }
+            .tabs button[aria-pressed='true'] {
+                background: white;
+                color: var(--accent);
+                box-shadow: 0 1px 3px #1026491f;
+            }
+            #deps h3 {
+                margin-top: 10px;
+            }
+            #jump {
+                display: flex;
+                gap: 12px;
+                margin-bottom: 10px;
+                border-bottom: 1px solid var(--line);
+                padding-bottom: 9px;
+                flex-wrap: wrap;
+            }
+            #jump button {
+                color: #3f5e8d;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            #nums {
+                font: 12.5px/1.75 var(--mono);
+                letter-spacing: 0;
+            }
+            #adjacent {
+                padding-top: 7px;
+            }
+            #related .chip[aria-pressed='true'] {
+                background: #e9edf5;
+                color: #40526d;
+            }
+            @media (max-width: 920px) {
+                #modules {
+                    max-height: 44vh;
+                    overflow: auto;
+                }
+            }
+            #resources:not(:empty) {
+                margin-top: 12px;
+                padding: 10px;
+                background: #f7f9fd;
+                border-radius: 8px;
+            }
+            #resources button {
+                font: 11.5px/1.55 var(--mono);
+                margin: 4px 4px 0 0;
+            }
+            #resources button[aria-pressed='true'] {
+                color: white;
+                background: var(--accent);
+            }
+            @media (max-width: 480px) {
+                header b {
+                    font-size: 14px;
+                }
+                header {
+                    gap: 5px;
+                    padding: 0 7px;
+                }
+                #revision {
+                    font-size: 10px;
+                    padding: 2px 4px;
+                }
+                header a {
+                    font-size: 11px;
+                }
+            }
+            #warnings:not(:empty) {
+                margin-top: 10px;
+                padding: 10px;
+                background: #fff3d9;
+                color: #823d00;
+                border-radius: 8px;
+                font-size: 12px;
+            }
+            #direct:not(:empty) {
+                margin-top: 10px;
+                border-top: 1px solid var(--line);
+                padding-top: 12px;
+            }
+            #compare:not([hidden]) {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                flex-wrap: wrap;
+                padding: 8px 12px;
+                background: white;
+                border: 1px solid var(--line);
+                border-radius: 10px;
+            }
+            #compare select,
+            #changes input {
+                font: inherit;
+                font-size: 13px;
+                color: var(--ink);
+                padding: 6px 8px;
+                border: 1px solid #c8d4e4;
+                border-radius: 6px;
+                background: white;
+                max-width: 100%;
+            }
+            #compare select {
+                font-weight: 600;
+            }
+            #compareStats {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                align-items: center;
+            }
+            #changesToggle,
+            .toMap {
+                background: #2457cd;
+                color: white;
+                font-weight: 650;
+                padding: 6px 12px;
+                border-radius: 7px;
+                font-size: 13px;
+            }
+            #changesToggle {
+                margin-left: auto;
+            }
+            #changesToggle:disabled {
+                background: #e8edf5;
+                color: #54657e;
+                cursor: default;
+            }
+            [data-change='modified'] {
+                --tone: #8a4a00;
+                --wash: #fff1d6;
+                --stroke: #e7951e;
+            }
+            [data-change='added'] {
+                --tone: #096144;
+                --wash: #dff8ea;
+                --stroke: #1b956e;
+            }
+            [data-change='removed'] {
+                --tone: #a12743;
+                --wash: #ffe6ed;
+                --stroke: #ce345c;
+            }
+            [data-change='impact'] {
+                --tone: #6039a1;
+                --wash: #eee8ff;
+                --stroke: #8752da;
+            }
+            .mark {
+                display: inline-block;
+                background: var(--wash);
+                color: var(--tone);
+                padding: 2px 6px;
+                border-radius: 5px;
+                font-size: 11px;
+                font-weight: 700;
+                white-space: nowrap;
+            }
+            #compareStats .mark {
+                font-size: 12px;
+            }
+            .feature .mark,
+            .discovered .mark {
+                margin-left: auto;
+            }
+            #tree .call.linked[data-change]:not([aria-pressed='true']),
+            #tree .call[data-change] {
+                border-left: 4px solid var(--stroke);
+            }
+            #tree .call.linked[data-change]:not([aria-pressed='true']),
+            #tree .call[data-change]:not([aria-pressed='true']) {
+                background: linear-gradient(110deg, var(--wash), white 70%);
+            }
+            .call .mark {
+                color: var(--tone);
+                margin-left: 6px;
+            }
+            #changeHint:not([hidden]) {
+                display: block;
+                background: var(--wash);
+                color: var(--tone);
+                border-left: 3px solid var(--stroke);
+                width: 100%;
+                margin: 0 0 10px;
+                padding: 8px 10px;
+                border-radius: 5px;
+                font-weight: 600;
+                font-size: 13px;
+                overflow-wrap: anywhere;
+            }
+            #changes {
+                padding: 0;
+                border: 0;
+                border-radius: 16px;
+                color: var(--ink);
+                width: min(1000px, 95vw);
+                max-width: 95vw;
+                box-shadow: 0 18px 90px #14243f4a;
+            }
+            #changes::backdrop {
+                background: #14244180;
+            }
+            #changes > .line {
+                padding: 14px 20px;
+                border-bottom: 1px solid var(--line);
+            }
+            #changesClose {
+                padding: 5px 10px;
+                border-radius: 6px;
+                background: #eef2f8;
+            }
+            #changeGrid {
+                display: grid;
+                grid-template-columns: minmax(210px, 34%) minmax(0, 1fr);
+                height: min(68dvh, 690px);
+            }
+            #changeLeft {
+                display: flex;
+                flex-direction: column;
+                background: #f6f8fc;
+                padding: 12px;
+                min-height: 0;
+                gap: 10px;
+            }
+            #changeList,
+            #delta {
+                overflow: auto;
+                overscroll-behavior: contain;
+            }
+            #changeList button[hidden] {
+                display: none;
+            }
+            #changeList button {
+                width: 100%;
+                display: block;
+                padding: 8px;
+                border-radius: 7px;
+                overflow-wrap: anywhere;
+            }
+            #changeList button[aria-pressed='true'] {
+                background: #dfeaff;
+                color: #173a88;
+            }
+            #changeList code {
+                display: block;
+                margin-top: 4px;
+            }
+            #changeList small {
+                margin-left: 6px;
+            }
+            #delta {
+                padding: 18px 22px;
+                overflow-wrap: anywhere;
+            }
+            #delta h3 {
+                margin: 16px 0 6px;
+            }
+            #delta p {
+                line-height: 1.7;
+            }
+            #delta .pathLink {
+                padding: 5px 8px;
+                background: #f5f0ff;
+                border-radius: 5px;
+                max-width: 100%;
+                overflow-wrap: anywhere;
+            }
+            #delta .mono {
+                display: block;
+                margin: 6px 0;
+                color: #5e4b93;
+            }
+            #delta .toMap {
+                margin-top: 16px;
+            }
+            .comparePair {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 8px;
+                margin: 12px 0;
+            }
+            .comparePair section {
+                background: #f1f4f9;
+                padding: 12px;
+                border-radius: 10px;
+                font-size: 13px;
+            }
+            .comparePair section:last-child {
+                background: #e9f5ff;
+            }
+            .comparePair b {
+                display: block;
+                margin-bottom: 5px;
+            }
+            #delta .ref {
+                font-size: 12px;
+                background: var(--sky);
+                color: #214caa;
+                margin: 4px 5px 0 0;
+                padding: 5px 8px;
+                border-radius: 6px;
+            }
+            #delta .ref[aria-pressed='true'] {
+                background: #214caa;
+                color: white;
+            }
+            @media (max-width: 700px) {
+                #compare:not([hidden]) {
+                    gap: 6px;
+                    padding: 8px;
+                }
+                #compareStats {
+                    order: 3;
+                    flex-basis: 100%;
+                }
+                #changesToggle {
+                    padding: 6px 8px;
+                }
+                #changeGrid {
+                    height: 76dvh;
+                    grid-template-columns: minmax(0, 1fr);
+                    grid-template-rows: 24dvh minmax(0, 1fr);
+                }
+                #changes > .line,
+                #delta {
+                    padding: 10px 12px;
+                }
+                #changeLeft {
+                    padding: 8px;
+                }
+                #changeList code {
+                    display: inline;
+                    margin-left: 5px;
+                }
+                .comparePair {
+                    grid-template-columns: 1fr;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <header>
+            <b>Academy-AX</b><span class="label">개발자 코드 지도</span><code id="revision"></code
+            ><a href="project-map.html">업무 흐름 보기 ↗</a>
+        </header>
+        <div class="layout">
+            <aside>
+                <input
+                    id="search"
+                    placeholder="기능 · 파일 · 함수 검색"
+                    type="search"
+                    aria-label="기능, 파일, 함수 검색"
+                />
+                <div id="results"></div>
+                <div id="warnings" role="status"></div>
+                <details id="discovery">
+                    <summary></summary>
+                    <p>
+                        기존 흐름에 없는 공개 함수와 메서드입니다. 정적 분석에서 찾은 직접 호출
+                        후보를 연결합니다.
+                    </p>
+                </details>
+                <div id="features"></div>
+                <details>
+                    <summary id="count"></summary>
+                    <div id="files"></div>
+                </details>
+                <p>
+                    저장된 로컬 소스와 미커밋 변경을 포함합니다. 표시는 입력 내용의 SHA-256 앞
+                    8자리입니다.
+                </p>
+            </aside>
+            <main>
+                <section id="compare" hidden aria-label="코드 변경">
+                    <select id="compareBase" aria-label="비교 기준"></select>
+                    <div id="compareStats"></div>
+                    <button id="changesToggle" aria-haspopup="dialog">변경 보기 ↗</button>
+                </section>
+                <div>
+                    <div class="line">
+                        <h1></h1>
+                        <small id="kind"></small>
+                        <a id="spec"></a>
+                    </div>
+                    <p id="summary"></p>
+                </div>
+                <div class="grid">
+                    <section class="panel" id="flow">
+                        <div class="head">
+                            <div class="line">
+                                <div class="tabs">
+                                    <button id="callsTab" aria-pressed="true">호출 트리</button
+                                    ><button id="storyTab" aria-pressed="false">단계별 설명</button
+                                    ><button id="modulesTab" aria-pressed="false">모듈 지도</button>
+                                </div>
+                                <small id="total"></small>
+                            </div>
+                            <small id="legend"
+                                >들여쓰기는 하위 호출입니다. 조건과 비동기 인계는 별도
+                                표기합니다.</small
+                            >
+                        </div>
+                        <div id="units" hidden></div>
+                        <ul id="tree"></ul>
+                        <div id="story" hidden></div>
+                        <div id="modules" hidden></div>
+                    </section>
+                    <section class="panel" id="inspector">
+                        <div id="jump">
+                            <button data-to="source">소스</button
+                            ><button data-to="module">의존 관계</button
+                            ><button data-to="state">상태와 실패</button
+                            ><button data-to="tests">테스트 ↓</button>
+                        </div>
+                        <h2 id="symbol"></h2>
+                        <div id="path"></div>
+                        <button id="changeHint" hidden></button>
+                        <div id="siblings" hidden></div>
+                        <p id="description"></p>
+                        <div id="related"></div>
+                        <details id="design">
+                            <summary>작성 당시 설계 설명</summary>
+                            <div></div>
+                        </details>
+                        <div id="resources"></div>
+                        <div id="source">
+                            <div class="line toolbar">
+                                <span id="language">Python</span><button id="whole"></button
+                                ><button id="wide">코드 넓게 보기</button>
+                            </div>
+                            <div id="code">
+                                <div id="nums" aria-hidden="true"></div>
+                                <pre></pre>
+                            </div>
+                        </div>
+                        <div id="adjacent"></div>
+                        <div id="direct"></div>
+                        <details id="module">
+                            <summary>모듈 의존 관계</summary>
+                            <div id="deps"></div>
+                        </details>
+                        <div class="group">
+                            <h3>기능의 상태 변화</h3>
+                            <p id="state"></p>
+                        </div>
+                        <div class="group">
+                            <h3>실패와 복구</h3>
+                            <p id="failure"></p>
+                        </div>
+                        <div class="group">
+                            <h3>관련 테스트</h3>
+                            <small>선택하면 검증 코드와 대역 사용 여부를 확인할 수 있습니다.</small>
+                            <div id="tests"></div>
+                        </div>
+                    </section>
+                </div>
+            </main>
+        </div>
+        <dialog id="changes" aria-labelledby="changeTitle">
+            <div class="line">
+                <div>
+                    <h2 id="changeTitle">코드 변경과 영향</h2>
+                    <small id="changeBase"></small>
+                </div>
+                <button id="changesClose">닫기 ×</button>
+            </div>
+            <div id="changeGrid">
+                <section id="changeLeft">
+                    <input
+                        id="changeQuery"
+                        type="search"
+                        placeholder="변경된 기능이나 심볼 검색"
+                        aria-label="변경 검색"
+                    />
+                    <div id="changeList"></div>
+                    <p id="emptyChanges" hidden>일치하는 변경이 없습니다.</p>
+                </section>
+                <section id="delta" aria-live="polite"></section>
+            </div>
+        </dialog>
+        <script type="application/x-map" id="data">
+            AX_DATA
+        </script>
+        <script>
+            const $ = (selector) => document.querySelector(selector);
+            const {
+                files,
+                symbols,
+                features,
+                revision,
+                imports,
+                calls,
+                unresolved,
+                diffs = [],
+            } = JSON.parse($('#data').textContent);
+            const paths = Object.keys(files).sort();
+            const keys = Object.keys(symbols);
+            const idOf = (f) => features.indexOf(f);
+            const nodeIndex = (f, key) => f.nodes.findIndex((n) => n[1] === key);
+            const has = (f, key) =>
+                nodeIndex(f, key) >= 0 || f.tests.includes(key) || f.resources?.includes(key);
+            const number = (i) => String(i + 1).padStart(2, '0');
+            const txt = (s, t) => ($(s).textContent = t);
+            const mobile = () => matchMedia('(max-width:920px)').matches;
+            let current, selected;
+            function el(tag, content = '', className = '') {
+                const item = document.createElement(tag);
+                item.textContent = content;
+                item.className = className;
+                return item;
+            }
+            function button(text, onClick, css = 'link') {
+                const b = el('button', text, css);
+                b.onclick = onClick;
+                return b;
+            }
+            function navigateTo(f, key = f.nodes[0][1]) {
+                $('#search').value = '';
+                $('#results').replaceChildren();
+                location.hash = f.id + '/' + key;
+                render();
+            }
+            function inspect(key) {
+                navigateTo(
+                    has(current, key) ? current : features.find((f) => has(f, key)) || current,
+                    key
+                );
+                if (mobile()) $('#inspector').scrollIntoView();
+            }
+            function resetWidth() {
+                document.body.classList.remove('wide');
+                txt('#wide', '코드 넓게 보기');
+            }
+            const kinds = { modified: '수정', added: '추가', removed: '삭제', impact: '영향 후보' };
+            let diff = diffs[0];
+            function mark(kind, label = kinds[kind]) {
+                const badge = el('span', label, 'mark');
+                badge.dataset.change = kind;
+                return badge;
+            }
+            function stats(f) {
+                return diff?.features[f.id];
+            }
+            function navigationBadges() {
+                for (const b of document.querySelectorAll('.feature,.discovered')) {
+                    b.querySelector('.mark')?.remove();
+                    const info = diff.features[b.dataset.id];
+                    if (!info) continue;
+                    if (info.direct.length) {
+                        const types = new Set(info.direct.map((key) => diff.items[key]?.kind));
+                        const kind = types.size === 1 ? [...types][0] : 'modified';
+                        b.append(
+                            mark(
+                                kind,
+                                (types.size === 1 ? kinds[kind] : '변경') + ' ' + info.direct.length
+                            )
+                        );
+                    } else if (Object.keys(info.impact).length) b.append(mark('impact', '영향'));
+                }
+            }
+            function compareSummary() {
+                const box = $('#compareStats');
+                const changed = Object.values(diff.items);
+                const reports = Object.values(diff.features);
+                const count = reports.filter((r) => r.direct.length).length;
+                box.replaceChildren(el('b', '기능 ' + count + '개 변경'));
+                for (const kind of ['added', 'modified', 'removed']) {
+                    const n = changed.filter((item) => item.kind === kind).length;
+                    box.append(mark(kind, kinds[kind] + ' ' + n));
+                }
+                const affected = reports.filter((r) => Object.keys(r.impact).length).length;
+                box.append(mark('impact', '영향 후보 ' + affected + '개 기능'));
+                $('#changesToggle').disabled = !changed.length;
+                navigationBadges();
+            }
+            function highlight() {
+                if (!diff) return;
+                const impact = stats(current)?.impact || {};
+                for (const b of document.querySelectorAll('.call')) {
+                    const key = b.dataset.key;
+                    const kind = diff.items[key]?.kind || (impact[key] ? 'impact' : '');
+                    if ((b.dataset.change || '') === kind) continue;
+                    b.querySelector('.mark')?.remove();
+                    delete b.dataset.change;
+                    if (kind) {
+                        b.dataset.change = kind;
+                        b.querySelector('b').append(mark(kind));
+                    }
+                }
+                const hint = $('#changeHint');
+                const path = impact[selected];
+                const kind = diff.items[selected]?.kind || (path ? 'impact' : '');
+                hint.hidden = !kind;
+                if (kind) {
+                    hint.dataset.change = kind;
+                    hint.textContent = path
+                        ? '영향 후보 · ' + path.join(' → ') + ' ↗'
+                        : kinds[kind] + ' · 변경 전후와 영향 보기 ↗';
+                }
+            }
+            function setupDiff() {
+                if (!diff) return;
+                $('#compare').hidden = false;
+                const base = $('#compareBase');
+                diffs.forEach((d, i) =>
+                    base.append(new Option(d.title + ' · ' + d.base, String(i)))
+                );
+                base.onchange = () => {
+                    diff = diffs[Number(base.value)];
+                    compareSummary();
+                    highlight();
+                };
+                $('#changesToggle').onclick = $('#changeHint').onclick = openChanges;
+                $('#changesClose').onclick = () => $('#changes').close();
+                $('#changeQuery').oninput = filterChanges;
+                compareSummary();
+            }
+            function matchesChange(f, key) {
+                const info = stats(f);
+                return (
+                    info &&
+                    (info.direct.includes(key) ||
+                        Object.values(info.impact).some((path) => path.at(-1) === key))
+                );
+            }
+            function focusChange(f, key) {
+                resetWidth();
+                switchTab(false);
+                navigateTo(f, key);
+            }
+            function openChanges() {
+                const info = stats(current);
+                const focused = diff.items[selected] ? selected : info?.impact[selected]?.at(-1);
+                const keys = Object.keys(diff.items);
+                const first =
+                    focused ||
+                    info?.direct[0] ||
+                    Object.values(info?.impact || {})[0]?.at(-1) ||
+                    keys[0];
+                if (!first) return;
+                txt(
+                    '#changeBase',
+                    diff.title +
+                        ' ' +
+                        diff.base +
+                        ' → 현재 ' +
+                        revision.slice(0, 8) +
+                        ' · ' +
+                        keys.length +
+                        '건'
+                );
+                $('#changeQuery').value = '';
+                $('#emptyChanges').hidden = true;
+                const list = $('#changeList');
+                list.replaceChildren();
+                keys.sort(
+                    (a, b) =>
+                        Number(b === first) - Number(a === first) ||
+                        Number(matchesChange(current, b) || false) -
+                            Number(matchesChange(current, a) || false)
+                );
+                for (const key of keys) {
+                    const item = diff.items[key];
+                    const owners = features.filter((f) => item.features.includes(f.id));
+                    const affected = features.filter(
+                        (f) => matchesChange(f, key) && !owners.includes(f)
+                    );
+                    const b = button(
+                        '',
+                        () => {
+                            const f = owners.includes(current) ? current : owners[0] || affected[0];
+                            if (f && (Object.hasOwn(symbols, key) || Object.hasOwn(files, key)))
+                                focusChange(f, key);
+                            changeDetail(key, f);
+                        },
+                        'changeRow'
+                    );
+                    b.dataset.key = key;
+                    b.dataset.search = [
+                        key,
+                        kinds[item.kind],
+                        ...owners.concat(affected).map((f) => f.title),
+                    ]
+                        .join(' ')
+                        .toLowerCase();
+                    const label = owners.length
+                        ? owners[0].title + (owners.length > 1 ? ' 외 ' + (owners.length - 1) : '')
+                        : affected.length
+                          ? '영향 후보 ' + affected.length + '개 기능'
+                          : '기타 변경';
+                    b.append(mark(item.kind), el('small', label), el('code', key));
+                    list.append(b);
+                }
+                changeDetail(first, matchesChange(current, first) ? current : undefined);
+                $('#changes').showModal();
+                list.scrollTop = 0;
+            }
+            function filterChanges() {
+                const q = $('#changeQuery').value.trim().toLowerCase();
+                for (const b of document.querySelectorAll('.changeRow'))
+                    b.hidden = !b.dataset.search.includes(q);
+                $('#emptyChanges').hidden = !!$('#changeList button:not([hidden])');
+            }
+            function changeDetail(key, preferred) {
+                for (const b of document.querySelectorAll('.changeRow'))
+                    b.setAttribute('aria-pressed', String(b.dataset.key === key));
+                const item = diff.items[key];
+                const panel = $('#delta');
+                const related = features.filter(
+                    (f) => item.features.includes(f.id) || matchesChange(f, key)
+                );
+                const f = preferred || related[0];
+                const info = f && stats(f);
+                panel.replaceChildren(mark(item.kind), el('h2', key));
+                const pair = el('div', '', 'comparePair');
+                for (const [title, summary] of [
+                    ['변경 전', item.before],
+                    ['변경 후', item.after],
+                ]) {
+                    const col = el('section');
+                    col.append(el('b', title), el('p', summary || '해당 구현 없음'));
+                    pair.append(col);
+                }
+                panel.append(pair);
+                if (related.length) {
+                    panel.append(el('h3', '관련 기능'));
+                    for (const g of related) {
+                        const label = stats(g)?.direct.includes(key) ? '변경' : '영향 후보';
+                        const link = button(
+                            g.title + ' · ' + label,
+                            () => changeDetail(key, g),
+                            'ref'
+                        );
+                        link.setAttribute('aria-pressed', String(g === f));
+                        panel.append(link);
+                    }
+                }
+                const paths = Object.values(info?.impact || {}).filter((p) => p.at(-1) === key);
+                if (info?.ai) {
+                    panel.append(
+                        el('h3', f.title + ' · AI 변경 해설'),
+                        el('p', info.ai.purpose),
+                        el('h3', '예상 영향'),
+                        el('p', info.ai.process)
+                    );
+                } else
+                    panel.append(
+                        el('h3', '정적 분석'),
+                        el(
+                            'p',
+                            paths.length
+                                ? '이 단계를 호출하는 코드에 영향이 있을 수 있습니다.'
+                                : '이 변경에 대한 AI 해설이 없습니다.'
+                        )
+                    );
+                if (paths.length) {
+                    panel.append(el('h3', '호출·참조 경로 · 영향 후보'));
+                    for (const path of paths) {
+                        const text =
+                            (info.former.includes(path[0]) ? '이전 경로 · ' : '') +
+                            path.join(' → ');
+                        if (Object.hasOwn(symbols, path[0])) {
+                            panel.append(
+                                button(
+                                    text + ' ↗',
+                                    () => {
+                                        $('#changes').close();
+                                        focusChange(f, path[0]);
+                                    },
+                                    'mono pathLink'
+                                )
+                            );
+                        } else panel.append(el('code', text, 'mono'));
+                    }
+                }
+                const others = features.filter((g) => info?.others.includes(g.id));
+                if (others.length) {
+                    panel.append(el('h3', '이 기능과 연결된 다른 업무'));
+                    for (const g of others)
+                        panel.append(
+                            button(
+                                g.title + ' ↗',
+                                () => {
+                                    $('#changes').close();
+                                    focusChange(g, g.nodes[0][1]);
+                                },
+                                'ref'
+                            )
+                        );
+                }
+                const ref = f && has(f, key) ? key : paths[0]?.[0] || key;
+                if (Object.hasOwn(symbols, ref) || Object.hasOwn(files, ref)) {
+                    const nav = button(
+                        '지도에서 보기 →',
+                        () => {
+                            $('#changes').close();
+                            focusChange(f || current, ref);
+                            if (mobile()) $('#inspector').scrollIntoView();
+                        },
+                        'toMap'
+                    );
+                    const actions = el('div');
+                    actions.append(nav);
+                    panel.append(actions);
+                }
+                panel.scrollTop = 0;
+            }
+            function initialize() {
+                txt('#revision', '로컬 · ' + revision.slice(0, 8));
+                $('#revision').title = revision;
+                if (unresolved.length) {
+                    const warning = $('#warnings');
+                    warning.append(el('b', '연결 검토 필요'));
+                    for (const entry of unresolved)
+                        warning.append(el('p', entry.title + ' · ' + entry.missing.join(', ')));
+                }
+                let group;
+                $('#discovery').hidden = !features.some((f) => f.auto);
+                const folders = new Map();
+                txt(
+                    '#discovery summary',
+                    '자동 발견 · ' + features.filter((f) => f.auto).length + '개'
+                );
+                features.forEach((f, i) => {
+                    if (f.auto) {
+                        if (!folders.has(f.group)) {
+                            const folder = el('details');
+                            folder.append(el('summary', f.group));
+                            folders.set(f.group, folder);
+                            $('#discovery').append(folder);
+                        }
+                        const item = button(
+                            f.title.slice(f.group.length + 1),
+                            () => {
+                                resetWidth();
+                                navigateTo(f);
+                                if (mobile()) $('main').scrollIntoView();
+                            },
+                            'discovered'
+                        );
+                        item.dataset.id = f.id;
+                        folders.get(f.group).append(item);
+                        return;
+                    }
+                    if (group !== f.group) {
+                        group = f.group;
+                        $('#features').append(el('h3', group));
+                    }
+                    const b = button(
+                        f.title,
+                        () => {
+                            resetWidth();
+                            navigateTo(f);
+                            if (mobile()) $('main').scrollIntoView();
+                        },
+                        'feature'
+                    );
+                    b.dataset.id = f.id;
+                    b.prepend(el('code', number(i)));
+                    $('#features').append(b);
+                });
+                txt('#count', '소스와 설정 ' + paths.length + '개');
+                paths.forEach((path) =>
+                    $('#files').append(button(path.slice(5), () => inspect(path)))
+                );
+                $('#wide').onclick = () => {
+                    const wide = document.body.classList.toggle('wide');
+                    txt('#wide', wide ? '트리와 함께 보기' : '코드 넓게 보기');
+                };
+                $('#search').oninput = search;
+                $('#callsTab').onclick = () => switchTab(false);
+                $('#storyTab').onclick = () => switchTab(false, true);
+                $('#modulesTab').onclick = () => switchTab(true);
+                document
+                    .querySelectorAll('#jump button')
+                    .forEach((b) => (b.onclick = () => jump(b.dataset.to)));
+                setupDiff();
+                window.addEventListener('hashchange', render);
+                render();
+            }
+            function search() {
+                const result = $('#results');
+                result.replaceChildren();
+                const q = $('#search')
+                    .value.trim()
+                    .toLowerCase()
+                    .replace(/^team\./, '');
+                if (!q) return;
+                const matches = (value) => value.toLowerCase().includes(q);
+                features
+                    .filter((f) => matches(f.title + ' ' + f.spec))
+                    .forEach((f) => result.append(button(f.title, () => navigateTo(f))));
+                for (const f of features) {
+                    for (const [key, label] of units(f)) {
+                        if (matches(label))
+                            result.append(
+                                button(f.title + ' · ' + label, () => navigateTo(f, key))
+                            );
+                    }
+                }
+                const autoNames = new Set(features.filter((f) => f.auto).map((f) => f.title));
+                const found = [...keys.filter((key) => !autoNames.has(key)), ...paths]
+                    .filter(matches)
+                    .sort((a, b) => a.length - b.length);
+                for (const key of found) result.append(button(key, () => inspect(key)));
+                if (!result.childElementCount)
+                    result.append(el('p', '일치하는 기능이나 코드가 없습니다.'));
+            }
+            function jump(id) {
+                if (id === 'module') $('#module').open = true;
+                const target = $('#' + id);
+                const section = target.closest('.group') || target;
+                section.scrollIntoView({ block: 'start' });
+            }
+            function switchTab(modules, story = false) {
+                $('#story').hidden = !story;
+                $('#storyTab').setAttribute('aria-pressed', String(story));
+                $('#tree').hidden = modules || story;
+                $('#units').hidden = modules || story || !$('#units button');
+                $('#modules').hidden = !modules;
+                $('#callsTab').setAttribute('aria-pressed', String(!modules && !story));
+                $('#modulesTab').setAttribute('aria-pressed', String(modules));
+                txt(
+                    '#legend',
+                    modules
+                        ? '기능에 참여한 파일입니다. 파일명을 눌러 전체 import 관계를 확인하세요.'
+                        : story
+                          ? '저장된 함수의 주요 분기와 반환식을 요약합니다. 제목을 누르면 원문이 열립니다.'
+                          : current?.auto
+                            ? '정적 분석에서 찾은 직접 호출 후보입니다. 중복과 재귀는 한 번만 표시합니다.'
+                            : '초록색은 자동 연결한 단계입니다. 업무 연관은 호출 순서를 뜻하지 않습니다.'
+                );
+                $('#flow').scrollTop = 0;
+            }
+            function modulesFor(f) {
+                const box = $('#modules');
+                box.replaceChildren();
+                const involved = [...new Set(f.nodes.map((n) => symbols[n[1]][0]))];
+                for (const path of involved) {
+                    const card = el('article');
+                    const list = el('div');
+                    card.append(
+                        button(
+                            path,
+                            () => {
+                                inspect(path);
+                                jump('module');
+                            },
+                            'filename'
+                        ),
+                        list
+                    );
+                    for (const n of f.nodes.filter((n) => symbols[n[1]][0] === path)) {
+                        list.append(button(n[2] + ' · ' + n[1], () => inspect(n[1])));
+                    }
+                    const deps = imports[path].filter((other) => involved.includes(other));
+                    if (deps.length) {
+                        list.append(el('small', '이 기능 안에서 가져오는 모듈'));
+                        for (const dep of deps) list.append(button('→ ' + dep, () => inspect(dep)));
+                    }
+                    box.append(card);
+                }
+            }
+            function units(f) {
+                const seen = new Set();
+                return Object.entries(f.linked || {}).filter(([, label]) => {
+                    if (seen.has(label)) return false;
+                    seen.add(label);
+                    return true;
+                });
+            }
+            function showUnits(f) {
+                const box = $('#units');
+                box.replaceChildren();
+                const linked = Object.values(f.linked || {});
+                if (!linked.length) return;
+                box.append(el('h3', '세부 업무 · ' + linked.length + '개 함수 연결'));
+                for (const [key, label] of units(f)) {
+                    const count = linked.filter((value) => value === label).length;
+                    const item = button(label + '  ' + count, () => inspect(key), 'unit');
+                    item.dataset.label = label;
+                    box.append(item);
+                }
+            }
+            function selectUnit(f, key) {
+                const label = f.linked?.[key];
+                for (const b of document.querySelectorAll('#units button'))
+                    b.setAttribute('aria-pressed', String(b.dataset.label === label));
+                const box = $('#siblings');
+                box.hidden = !label;
+                if (!label) return;
+                const ai = f.unitAI?.[label];
+                box.replaceChildren(el('h3', label + ' · ' + (ai ? 'AI 해설' : '정적 분석')));
+                if (ai) box.append(el('b', ai.purpose), el('p', ai.process));
+                for (const [ref, group] of Object.entries(f.linked)) {
+                    if (group !== label) continue;
+                    const b = button(ref, () => inspect(ref), 'member');
+                    b.setAttribute('aria-pressed', String(key === ref));
+                    box.append(b);
+                }
+            }
+            function showFeature(f) {
+                modulesFor(f);
+                showUnits(f);
+                txt('h1', f.title);
+                txt('#kind', (f.auto ? '자동 발견 · ' : '') + (f.ai ? 'AI 해설' : '정적 분석'));
+                $('#summary').classList.toggle('ai', !!f.ai);
+                if (f.ai) {
+                    $('#summary').replaceChildren(
+                        el('b', f.ai.purpose),
+                        el('br'),
+                        document.createTextNode(f.ai.process)
+                    );
+                } else txt('#summary', f.overview || f.summary);
+                $('#summary').scrollTop = 0;
+                const story = $('#story');
+                story.replaceChildren();
+                const cards = new Map();
+                f.nodes.forEach(([, key, name, desc], i) => {
+                    const label = f.linked?.[key];
+                    if (!label) {
+                        story.append(
+                            button(number(i) + ' ' + name + ' · ' + key, () => inspect(key)),
+                            el('p', desc)
+                        );
+                        return;
+                    }
+                    if (!cards.has(label)) {
+                        const card = el('article');
+                        const ai = f.unitAI?.[label];
+                        card.append(el('h3', label + ' · ' + (ai ? 'AI 해설' : '정적 분석')));
+                        if (ai) card.append(el('b', ai.purpose), el('p', ai.process));
+                        cards.set(label, card);
+                        story.append(card);
+                    }
+                    const card = cards.get(label);
+                    card.append(button(number(i) + ' ' + key, () => inspect(key)));
+                    if (!f.unitAI?.[label]) card.append(el('p', desc));
+                });
+                $('#design').hidden = !f.design;
+                $('#design').open = false;
+
+                document.querySelectorAll('.discovered').forEach((b) => {
+                    const active = b.dataset.id === f.id;
+                    b.setAttribute('aria-pressed', String(active));
+                    if (active) {
+                        b.parentElement.open = true;
+                        $('#discovery').open = true;
+                    }
+                });
+                const resources = $('#resources');
+                resources.replaceChildren();
+                if (f.resources) {
+                    resources.append(el('h3', '역할 설정과 스킬 원문'));
+                    for (const path of f.resources)
+                        resources.append(button(path, () => inspect(path), 'chip'));
+                }
+                txt('#state', f.state);
+                txt('#failure', f.failure);
+                $('#spec').hidden = !f.specInfo;
+                if (f.specInfo) {
+                    txt('#spec', f.spec + ' · ' + f.specInfo[1] + ' ↗');
+                    $('#spec').href = f.specInfo[0].slice(5);
+                } else {
+                    $('#spec').removeAttribute('href');
+                    txt('#spec', '');
+                }
+                txt('#total', f.nodes.length + '개 지점');
+                document
+                    .querySelectorAll('.feature')
+                    .forEach((b, i) => b.setAttribute('aria-pressed', String(i === idOf(f))));
+                $('#tests').replaceChildren(
+                    ...f.tests.map((key) => button(key, () => inspect(key)))
+                );
+                if (!f.tests.length) txt('#tests', '연결된 테스트가 없습니다.');
+                const tree = $('#tree');
+                tree.replaceChildren();
+                const parents = [];
+                f.nodes.forEach(([parent, key, name, , condition], i) => {
+                    const li = el('li');
+                    const b = button('', () => inspect(key), 'call');
+                    b.dataset.key = key;
+                    if (f.linked?.[key]) {
+                        b.classList.add('linked');
+                        condition = condition.split(' · ')[0];
+                    }
+                    const row = el('div', '', 'line');
+                    const title = el('b', name);
+                    title.prepend(el('em', number(i)));
+                    row.append(title, el('span', condition || ''));
+                    b.append(row, el('strong', key));
+                    li.append(b);
+                    const list = parent === -1 ? tree : parents[parent];
+                    list.append(li);
+                    const children = el('ul');
+                    li.append(children);
+                    parents.push(children);
+                });
+                $('#flow').scrollTop = tree.scrollTop = 0;
+            }
+            function codeView(path, start, end) {
+                const lines = files[path].split('\n');
+                const text = lines.slice(start - 1, end).join('\n');
+                const pre = $('#source pre');
+                pre.replaceChildren();
+                const pattern =
+                    /(#[^\n]*|'[^'\n]*'|"[^"\n]*"|\b(?:class|def|if|else|elif|try|except|as|with|return|from|import|for|while|in|is|and|or|not|None|True|False|raise|yield|finally|break|continue)\b)/g;
+                for (const [i, part] of text.split(pattern).entries()) {
+                    if (i % 2 === 0) pre.append(part);
+                    else
+                        pre.append(
+                            el(
+                                'span',
+                                part,
+                                part.startsWith('#') ? 'comment' : /^['"]/.test(part) ? 'str' : 'kw'
+                            )
+                        );
+                }
+                const nums = Array.from(
+                    { length: text.split('\n').length },
+                    (_, i) => start + i
+                ).join('\n');
+                txt('#nums', nums);
+
+                $('#code').scrollTo(0, 0);
+            }
+            function source(key, path, start, end) {
+                const whole = $('#whole');
+                whole.hidden = key === path;
+                let full = false;
+                function update() {
+                    txt('#whole', full ? '선택한 코드만' : '파일 전체 보기');
+                    codeView(path, full ? 1 : start, full ? undefined : end);
+                    if (full)
+                        $('#code').scrollTop =
+                            (start - 1) * parseFloat(getComputedStyle($('#source pre')).lineHeight);
+                }
+                whole.onclick = () => {
+                    full = !full;
+                    update();
+                };
+                update();
+            }
+            function relations(f, key, path, index) {
+                const related = $('#related');
+                related.replaceChildren();
+                const pathsForFeature = (g) => g.nodes.some((n) => symbols[n[1]][0] === path);
+                const matches = features.filter((g) => has(g, key));
+                const targets = matches.length ? matches : features.filter(pathsForFeature);
+                if (targets.length)
+                    related.append(el('small', matches.length ? '연결 기능' : '같은 파일의 기능'));
+                for (const g of targets)
+                    related.append(
+                        button(
+                            g.title,
+                            () =>
+                                navigateTo(
+                                    g,
+                                    matches.length
+                                        ? key
+                                        : g.nodes.find((n) => symbols[n[1]][0] === path)[1]
+                                ),
+                            'chip'
+                        )
+                    );
+                related
+                    .querySelectorAll('button')
+                    .forEach((b, i) => b.setAttribute('aria-pressed', String(targets[i] === f)));
+                const group = $('#adjacent');
+                group.replaceChildren();
+                if (index >= 0) {
+                    const parent = f.nodes[index][0];
+                    if (parent >= 0)
+                        group.append(
+                            button(
+                                '↑ ' + f.nodes[parent][1] + ' · ' + (f.nodes[index][4] || '호출'),
+                                () => inspect(f.nodes[parent][1])
+                            )
+                        );
+                    for (const n of f.nodes.filter((n) => n[0] === index))
+                        group.append(button('↳ ' + n[1], () => inspect(n[1])));
+                }
+                const direct = $('#direct');
+                direct.replaceChildren();
+                const incoming = Object.keys(calls).filter((k) => calls[k].includes(key));
+                const outgoing = calls[key] || [];
+                if (incoming.length || outgoing.length) {
+                    direct.append(el('h3', '소스에서 찾은 호출 후보'));
+                    direct.append(
+                        el(
+                            'small',
+                            '함수명, self·cls 메서드와 명시적으로 가져온 이름을 대조한 정적 후보입니다.'
+                        )
+                    );
+                    for (const caller of incoming)
+                        direct.append(button('↑ ' + caller, () => inspect(caller)));
+                    for (const target of outgoing)
+                        direct.append(button('↳ ' + target, () => inspect(target)));
+                }
+                const deps = $('#deps');
+                deps.replaceChildren(
+                    el(
+                        'small',
+                        '프로젝트 내부 import 기준입니다. 함수 안의 조건부 import도 포함합니다.'
+                    )
+                );
+                for (const [title, items, id] of [
+                    ['가져오는 모듈', imports[path], 'outgoing'],
+                    [
+                        '이 파일을 가져오는 모듈',
+                        paths.filter((p) => imports[p].includes(path)),
+                        'incoming',
+                    ],
+                    ['파일의 클래스와 함수', keys.filter((k) => symbols[k][0] === path)],
+                ]) {
+                    deps.append(el('h3', title + ' · ' + items.length));
+                    const row = el('div');
+                    if (id) row.id = id;
+                    for (const item of items) row.append(button(item, () => inspect(item)));
+                    deps.append(row);
+                }
+            }
+            function render() {
+                let hash = location.hash.slice(1);
+                try {
+                    hash = decodeURIComponent(hash);
+                } catch {}
+                const [id, ...parts] = hash.split('/');
+                const ref = parts.join('/');
+                const candidate =
+                    features.find((f) => f.id === id) ||
+                    (id.startsWith('auto-') && features.find((f) => has(f, id.slice(5))));
+                const valid =
+                    candidate && (Object.hasOwn(symbols, ref) || Object.hasOwn(files, ref));
+                const f = valid ? candidate : features[0];
+                const key = valid ? ref : f.nodes[0][1];
+                if (current === f && selected === key) return;
+                if (current !== f) {
+                    current = f;
+                    showFeature(f);
+                    switchTab(!$('#modules').hidden, !$('#story').hidden);
+                }
+                selected = key;
+                highlight();
+                const [path, start, end] = symbols[key] || [key, 1, undefined];
+                const i = nodeIndex(f, key);
+                document
+                    .querySelectorAll('.call')
+                    .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.key === key)));
+                const active = $('.call[aria-pressed=true]');
+                if (active && !$('#tree').hidden) active.scrollIntoView({ block: 'nearest' });
+                txt('#symbol', key);
+                selectUnit(f, key);
+                if (!f.ai && f.overview) {
+                    txt('#summary', f.overview + (i > 0 ? '\n' + f.summary.split('\n')[i] : ''));
+                    $('#summary').scrollTop = 0;
+                }
+                if (f.design)
+                    $('#design div').replaceChildren(
+                        ...[f.notes[i], ...f.design].filter(Boolean).map((t) => el('p', t))
+                    );
+                const resource = !path.endsWith('.py');
+                txt(
+                    '#language',
+                    resource ? (path.endsWith('.yaml') ? 'YAML' : 'Markdown') : 'Python'
+                );
+                $('#module').hidden = resource;
+                $('#jump [data-to=module]').hidden = resource;
+                txt('#path', path + ':' + start + (end ? '–' + end : ''));
+                txt(
+                    '#description',
+                    i >= 0
+                        ? f.nodes[i][3]
+                        : f.resources?.includes(key)
+                          ? '현재 작업 폴더의 역할 설정 또는 스킬 원문입니다.'
+                          : f.tests.includes(key)
+                            ? f.title + ' 관련 테스트입니다.'
+                            : '탐색 중인 별도 소스입니다. 아래 상태와 테스트는 현재 선택한 기능 기준입니다.'
+                );
+                document
+                    .querySelectorAll('#resources button')
+                    .forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === key)));
+                source(key, path, start, end);
+                relations(f, key, path, i);
+                $('#inspector').scrollTop = 0;
+                document.title = f.title + ' · ' + key + ' | Academy-AX';
+            }
+            function monitor() {
+                if (location.protocol !== 'file:' || !location.pathname.endsWith('/code-map.html'))
+                    return;
+                const expected = 'v' + $('meta[name="map-build"]').content.slice(3);
+                const label = $('#revision').textContent;
+                function poll() {
+                    if (document.hidden || $('#changes').open) return;
+                    const link = document.createElement('link');
+                    link.rel = 'stylesheet';
+                    link.href = 'code-map.live.css?t=' + Date.now();
+                    link.onload = () => {
+                        const value = getComputedStyle(document.documentElement)
+                            .getPropertyValue('--ax-map')
+                            .trim();
+                        link.remove();
+                        if (/^v[0-9a-f]{32}$/.test(value) && value !== expected) {
+                            // A manually copied page can sit beside a signal from another build.
+                            const marker = 'ax-reloaded-' + location.pathname;
+                            try {
+                                if (sessionStorage.getItem(marker) === value) return;
+                                sessionStorage.setItem(marker, value);
+                            } catch {
+                                if (window.name === value) return;
+                                window.name = value;
+                            }
+                            location.reload();
+                            return;
+                        }
+                        if (value === expected) {
+                            try {
+                                sessionStorage.removeItem('ax-reloaded-' + location.pathname);
+                            } catch {}
+                        }
+                        txt('#revision', value === 'error' ? '갱신 보류 · 이전 버전' : label);
+                    };
+                    link.onerror = () => link.remove();
+                    document.head.append(link);
+                }
+                setInterval(poll, 1500);
+                document.addEventListener('visibilitychange', poll);
+            }
+            initialize();
+            monitor();
+        </script>
+    </body>
+</html>

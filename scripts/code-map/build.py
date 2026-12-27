@@ -17,6 +17,7 @@ sys.path.insert(0, str(HERE))
 import narrative
 import explain
 import flows
+import changes
 
 ROOT = HERE.parents[1]
 TARGET = ROOT / "docs/code-map.html"
@@ -213,7 +214,7 @@ def features(symbols, snapshot, unresolved):
             yield dict(item, group=title, specInfo=specs[item["spec"]])
 
 
-def build(strict=True, requests=None):
+def build(strict=True, requests=None, history=None):
     revision = (HERE / "revision").read_text().strip()
     source = snapshot(revision)
     template = (HERE / "template.html").read_text()
@@ -226,13 +227,13 @@ def build(strict=True, requests=None):
     if live:
         remaining = flows.connect(data, entries, reports)
         narrative.enrich(data, reports, remaining)
-        work = explain.prepare(data, explain.location(ROOT))
+        data["unresolved"] = unresolved
+        work = changes.prepare(ROOT, data, index, history)
+        work.extend(explain.prepare(data, explain.location(ROOT)))
         if requests is not None:
             requests.extend(work)
     if not data["features"] or (unresolved and strict):
         raise ValueError("check map references: " + str(unresolved))
-    if live:
-        data["unresolved"] = unresolved
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     if template.count("AX_DATA") != 1:
         raise ValueError("missing data slot")
@@ -260,11 +261,15 @@ def signal(value):
     write_changed(TARGET.with_suffix(".live.css"), ":root {\n    --ax-map: " + value + ";\n}\n")
 
 
-def publish(html):
+def publish(html, history=None):
     marker = re.search(r'content="ax-([a-f0-9]{32})"', html)
     if not marker:
         raise ValueError("missing live version marker")
     changed = write_changed(TARGET, html)
+    if history:
+        file = changes.history_file(ROOT)
+        file.parent.mkdir(exist_ok=True)
+        write_changed(file, json.dumps(history, ensure_ascii=False, separators=(",", ":")))
     signal("v" + marker[1])
     return changed
 
@@ -292,6 +297,7 @@ def outputs():
 
 def observed(worker):
     paths = signature()
+    paths.append(changes.head(ROOT))
     if worker and worker.cache.is_file():
         paths.append(worker.cache.stat().st_mtime_ns)
     return paths
@@ -305,10 +311,10 @@ def watch(interval, worker=None):
             if current != pending:
                 pending = current
             elif current != previous or error or outputs() != written:
-                requests = []
-                html = build(strict=False, requests=requests)
+                requests, history = [], {}
+                html = build(strict=False, requests=requests, history=history)
                 if current == observed(worker):
-                    if publish(html) or error or previous is None:
+                    if publish(html, history) or error or previous is None:
                         print(time.ctime(), "updated", TARGET, flush=True)
                     previous, error, written = current, None, outputs()
                     if worker:
@@ -357,4 +363,5 @@ if __name__ == "__main__":
     elif args.check:
         check(build())
     else:
-        publish(build())
+        history = {}
+        publish(build(history=history), history)

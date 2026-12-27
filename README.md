@@ -1,5 +1,9 @@
 # Academy-AX
 
+[개발자 코드 지도](docs/code-map.html) · 미커밋 파일을 포함한 로컬 코드의 기능별 호출 트리와 모듈 의존 관계에서 구현 코드, 상태 변화, 실패 처리와 테스트를 함께 읽을 수 있다. [자동 갱신 관리](scripts/code-map/README.md)
+
+[업무 흐름도](docs/project-map.html) · 저장소에서 HTML을 브라우저로 열면 전체 구조와 업무별 처리 단계, 구현 파일, 설계와 명세를 확인할 수 있다.
+
 [ADE](https://github.com/hsg2510/Auto-Develop-Everything/tree/5a5c9d93652242d5194e06d6344f916d80b43e66)의 개발 절차와 QA 도구를 사용한다. 앱 프레임워크는 아직 정하지 않았다.
 
 ## 최초 설치

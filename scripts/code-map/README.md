@@ -1,0 +1,79 @@
+# 로컬 코드 지도 자동 갱신
+
+[코드 지도](../../docs/code-map.html)를 로컬 파일로 열면 저장한 변경이 보통 2~4초 뒤에 나타난다. 커밋이나 서버 실행은 필요 없다. HTML 옆의 `code-map.live.css`는 갱신 신호만 담는다. HTML만 복사하면 오프라인 스냅샷으로 읽을 수 있다. Python 소스와 테스트, 역할 문서, 설정과 스킬이 내장되므로 내부 소스와 같은 범위에서 공유한다.
+
+## 변경이 반영되는 범위
+
+- 감시기는 team 아래 Python 파일, 역할별 문서와 공통 정책, config.yaml, ax-work 스킬, docs/specs의 인수 조건 제목, 지도 템플릿과 기능 정의 세 파일을 감시한다. 새 파일과 삭제, 브랜치 전환도 반영한다.
+- 파일 내용, 함수 위치, 검색 색인, 프로젝트 내부 import, 파일 내부와 모듈 사이의 직접 호출 후보를 재계산한다. 호출 후보는 함수명, self·cls 메서드 이름, 모듈 최상위에서 import한 이름과 별칭을 대조한 결과다. 동적 호출이나 이름 가리기를 모두 구분할 수는 없다.
+- **단계별 설명**은 Python 문법 트리에서 입력, 분기별 동작, 반환식, 일부 상태 변경과 예외 처리를 읽어 매번 다시 쓴다. 요약은 주요 구문을 발췌한다. 상단의 업무 단계 이름과 호출 트리의 인계 조건은 설계 기준이다. 이전 설명은 ‘작성 당시 설계 설명’에 따로 둔다. 실제 실행 순서나 업무 의도를 보증하지 않으므로 단계 제목을 눌러 원문을 확인한다.
+- **세부 업무**를 선택하면 기존 트리에서 초록색으로 연결한 단계를 열고, 오른쪽에서 같은 목적의 함수 사이를 이동한다. 예를 들어 Hermes 대화와 도구 → 대화 메시지 송수신에서 session.send와 session.receive를 비교한다. ‘직접 호출’은 부모가 자식을 호출하는 후보, ‘호출자’는 반대 방향, ‘업무 연관’은 호출을 확인하지 못했지만 업무상 함께 보는 단계다.
+- 새 공개 함수와 메서드는 flows.py의 세부 책임·모듈 규칙과 기존 단계의 호출 관계를 기준으로 연결한다. 명세와 테스트는 추측해 추가하지 않는다. 기존 흐름과 연결 근거가 없는 경우 **자동 발견**에 독립 흐름으로 두고 서로 호출하는 공개 진입점은 상위 호출자를 중심으로 묶는다. 테스트·스모크 파일과 중첩 함수는 독립 기능에서 제외한다. 기존 함수 안에 추가한 분기는 단계 설명에 반영한다.
+- 기획한 업무 흐름과 명세·테스트를 연결할 때는 core.json, knowledge.json, special.json을 사용한다. 각 노드는 부모 인덱스(루트는 -1), 팀 모듈의 심볼, 기능명, 설계 설명과 선택적인 분기 조건 순이다.
+- 참조하던 함수나 테스트가 사라지면 해당 기능을 ‘연결 검토 필요’에 표시하고 나머지를 갱신한다. 문법 오류 등으로 지도를 만들 수 없으면 마지막 정상본을 유지한다. 입력을 고치면 자동 복구한다. 엄격한 검사는 해결되지 않은 참조가 있으면 실패한다.
+
+## 변경 전후와 영향 확인
+
+상단에서 비교 기준을 선택한다. ‘Git HEAD’는 현재 커밋부터 작업 폴더까지의 누적 변경으로, 스테이징한 변경과 새 파일도 포함한다. ‘직전 저장’은 감시기가 마지막으로 게시한 서로 다른 구현 두 개를 비교한다. 처음에는 직전 버전이 없어 Git 기준만 보인다. 빠르게 연속 저장한 변경은 한 번에 반영될 수 있다.
+
+- 기능 목록과 트리에서 추가, 수정, 영향 후보를 표시한다. 삭제된 함수와 트리에 없는 변경은 **변경 보기**에서 이름이나 관련 기능으로 찾는다. 숫자는 함수·클래스·모듈 상단 정의·역할 자료 단위다. 직접 변경된 기능에 영향 후보인 단계도 있을 수 있다.
+- 상세 화면은 전후에 각각 달라진 주요 구문과 기능별 AI 해설을 보여준다. 아래 경로는 호출자에서 변경된 구현으로 향한다. 명시적 호출과 같은 모듈의 상수 참조를 추적하며 이전 버전에만 있는 경로를 구분한다. 동적 호출과 실행 시 영향은 원문과 관련 테스트로 확인한다.
+- 지도용 구현 비교는 테스트·스모크 파일과 단순 줄 이동, 서식, 주석 변경을 제외한다. 마지막 두 구현의 지문과 구조 정보는 커밋 대상에서 제외된 `.ade/code-map-history.json`에 저장한다. AI 응답, 화면 변경, 구문 오류만으로는 이전 구현을 교체하지 않는다. Git을 사용할 수 없는 사본도 두 번째 구현부터 직전 저장 비교가 가능하다.
+- AI 변경 해설에는 전후의 구조 차이, 관련 업무명과 호출 경로를 사용한다. 문자열 본문은 제외하므로 문자열만 바뀐 경우 의미를 구분하기 어렵다. 영향은 정적 분석 기반의 검토 후보이며 실제 장애나 회귀를 확정하지 않는다.
+
+## AI 해설과 정적 분석
+
+설치한 감시기는 저장 후 정적 지도를 먼저 게시한다. 약 5초 동안 추가 변경이 없으면 이 Mac의 ChatGPT 로그인과 `~/.local/bin/codex`를 사용해 기능과 세부 업무의 목적·처리 과정을 새로 작성한다. 변경된 항목은 현재 구현과 해설이 일치할 때까지 정적 분석으로 표시한다. AI 해설은 개발자의 검토를 돕는 추론이며, 동적 호출과 실행 결과는 원문과 테스트에서 확인한다.
+
+- OpenAI로 보내는 자료는 기능·단계 이름, 심볼과 호출 이름, 연결 종류, 비교 연산과 일부 작은 정수·참거짓 값, 예외 유형이다. Python 원문, 주석, 문자열 리터럴, 역할 문서 원문은 프롬프트에 넣지 않는다. 네트워크 연결과 Codex 사용량이 필요하다.
+- 기능별 소스, 설정, 호출 가능한 미등록 보조 함수와 분석 결과의 지문을 대조한다. 응답은 사용자별 Application Support의 Academy-AX/code-map 아래에 저장한다. 다른 버전의 응답은 현재 지도에 섞지 않는다. 실패한 항목은 5분 후 재시도한다.
+- 수동 생성과 검사는 기존 해설만 읽으며 AI를 호출하지 않는다. AI 호출 없이 감시하려면 설치된 서비스를 제거한 뒤 `python3 -B scripts/code-map/build.py --watch "$PWD"`를 실행한다.
+
+## 이 Mac에서 관리하기
+
+사용자 로그인 시 launchd가 `local.academy-ax.code-map`을 실행한다. 터미널과 독립적으로 동작한다. 감시기 자체는 설치 시 복사한 버전을 실행한다. 다른 Mac에서 시작하거나 생성기 코드 또는 저장소 경로를 바꾼 경우 다시 설치한다. 다른 경로로 이전할 때는 기존 경로에서 먼저 제거한다.
+
+| 작업               | 저장소 루트에서 실행할 명령                         |
+| ------------------ | --------------------------------------------------- |
+| 설치 또는 업데이트 | `python3 scripts/code-map/service.py install`       |
+| 상태 확인          | `python3 scripts/code-map/service.py status`        |
+| 자동 갱신 끄기     | `python3 scripts/code-map/service.py remove`        |
+| 로그 확인          | `tail ~/Library/Logs/local.academy-ax.code-map.log` |
+| 수동 생성          | `python3 -B scripts/code-map/build.py`              |
+| 원문과 대조        | `python3 -B scripts/code-map/build.py --check`      |
+| 브라우저 검증      | `pnpm e2e -g AX-CODE`                               |
+
+화면의 버전은 소스와 설정, 인수 조건 제목을 정렬해 계산한 SHA-256의 앞 8자리다. 템플릿과 기능 설명만 바뀌어도 별도의 갱신 신호가 바뀐다.
+
+## 격리 환경의 승인본
+
+로컬 자동 갱신은 승인 기록을 바꾸지 않는다. Engineering 사본은 [검증 코드](../../team/sandbox/code_map.py)가 해시를 대조한 reviewed.zip의 지도와 기능 정의를 사용한다. 최신 팀 구현과 테스트는 기존 격리 정책에 맞춰 별도로 복사한다.
+
+승인본 교체 시에만 아래 절차를 사용한다. 먼저 변경된 소스와 설정에 인증 정보와 개인 자료가 없는지, 변경된 기능 정의와 검증 결과가 올바른지 검토한다. 일반 개발에는 이 절차가 필요 없다.
+
+```sh
+python3 -B scripts/code-map/build.py --check
+python3 -B - <<'PY'
+import hashlib, json, sys, zipfile
+sys.path.insert(0, "scripts/code-map")
+import build
+page = build.TARGET.read_bytes()
+if page != build.build().encode():
+    raise SystemExit("화면을 검토한 뒤 다시 실행하세요.")
+version = build.version(build.local_source())
+archive = build.HERE / "reviewed.zip"
+with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+    bundle.writestr("docs/code-map.html", page)
+    for name in ("template.html", "core.json", "knowledge.json", "special.json"):
+        bundle.write(build.HERE / name, "scripts/code-map/" + name)
+def save(path, data):
+    path.write_text(json.dumps(data, indent=4) + "\n")
+(build.HERE / "revision").write_text(version + "\n")
+save(build.HERE / "sandbox.json", dict(revision=version, sha256=version))
+save(build.ROOT / "team/sandbox/map-pins.json", dict(
+    revision=version, html=hashlib.sha256(page).hexdigest(),
+    archive=hashlib.sha256(archive.read_bytes()).hexdigest()))
+PY
+pnpm test
+python3 -B -m unittest team.sandbox.smoke.ProjectQA
+```

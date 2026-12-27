@@ -25,6 +25,7 @@ INPUTS = (MEMBERS - {MAP}) | {
     "scripts/code-map/narrative.py",
     "scripts/code-map/flows.py",
     "scripts/code-map/explain.py",
+    "scripts/code-map/changes.py",
     "scripts/code-map/sandbox.json",
     "scripts/code-map/revision",
 }
