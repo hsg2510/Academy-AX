@@ -20,7 +20,7 @@ class ResearchError(RuntimeError):
         self.stage = stage
 
 
-def run(question, context, model, on_opened=None):
+def run(question, context, model, on_opened=None, *, on_issue=None):
     try:
         evidence = query_web(question)
     except (subprocess.TimeoutExpired, TimeoutError) as err:
@@ -29,6 +29,8 @@ def run(question, context, model, on_opened=None):
         raise ResearchError("WebExecution") from err
     if on_opened:
         on_opened(evidence.opened)
+    if evidence.partial and on_issue:
+        on_issue(TimeoutError(), stage="web")
     data = dict(
         question=question,
         team=context,
@@ -39,7 +41,9 @@ def run(question, context, model, on_opened=None):
     try:
         with writing():
             answer = model("research", _GUIDE + json.dumps(data, ensure_ascii=False))
-    except Exception:
+    except Exception as error:
+        if on_issue:
+            on_issue(error, stage="report")
         if evidence.partial:
             answer = (
                 "웹 수집과 보고서 작성을 완료하지 못했습니다. 현재까지 기록된 참고 링크를 공유합니다."

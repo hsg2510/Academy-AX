@@ -55,6 +55,11 @@ class Context:
         self.before = stamp(message.ts)
         self._wiki_keys = set()
 
+    def diagnostics(self):
+        if self.role != "engineering" or not re.search("중단|오류|실패|보류|원인|로그", self.message.text):
+            return []
+        return self.brain.journal.thread_diagnostics(self.message)
+
     def _snapshot(self):
         sources = {}
         allow_wiki = True

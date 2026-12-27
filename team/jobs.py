@@ -7,7 +7,7 @@ from dataclasses import asdict
 from .deliverables import render
 from .ledger import Ledger
 from .providers import Provider
-from .runtime import run
+from .runtime import RunTrace, run
 from .scope import formats, no_files, public_topic
 from .worker import ROLES, section
 
@@ -20,15 +20,22 @@ def _perform(brain, m, choice):
     primary = "research" if "research" in roles else roles[0]
     results = {}
     for role in roles:
+        trace = RunTrace()
         try:
             if choice["web"] and not topic and role == primary:
                 results[role] = dict(error="MissingPublicSubject")
                 continue
-            result = run(brain, m, role, model, topic=topic if role == primary else "")
+            result = run(brain, m, role, model, topic=topic if role == primary else "", trace=trace)
             results[role] = asdict(result)
         except Exception as error:
-            print("실행 보류", m.ts, role, type(error).__name__, file=sys.stderr, flush=True)
-            results[role] = dict(error=getattr(error, "stage", type(error).__name__))
+            trace.record(error)
+            results[role] = dict(
+                error=getattr(error, "stage", type(error).__name__), actions=trace.actions
+            )
+        if trace.issues:
+            results[role]["issues"] = trace.issues
+            for issue in trace.issues:
+                print("실행 진단", m.ts, role, issue["stage"], issue["error"], file=sys.stderr, flush=True)
     return results
 
 
@@ -149,7 +156,11 @@ def _deliver_prepared(j, m, results, sections, key, paths, issue, post, upload):
                     body += "\n" + issue
             else:
                 error = results[role].get("error")
+                issues = results[role].get("issues", [])
+                if issues and issues[-1]["stage"] == "sandbox.prepare":
+                    error = "SandboxPreparation"
                 body = {
+                    "SandboxPreparation": "작업 보류 · 격리 사본 준비에 실패해 요청한 명령을 실행하지 않았습니다.",
                     "WebTimeout": "웹 조사 시간 한도를 초과했습니다. 요청은 기록돼 있습니다.",
                     "WebExecution": "웹 조사 도구가 응답을 완료하지 못했습니다. 웹 실행 단계에서 중단됐습니다.",
                     "MissingPublicSubject": "공개 검색 주제를 찾지 못했습니다. 이 스레드에 조사할 공개 주제를 직접 적어 주세요.",

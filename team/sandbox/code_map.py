@@ -18,6 +18,20 @@ MEMBERS = {
     "scripts/code-map/knowledge.json",
     "scripts/code-map/special.json",
 }
+PIN_FILE = "team/sandbox/map-pins.json"
+INPUTS = (MEMBERS - {MAP}) | {
+    PIN_FILE,
+    "scripts/code-map/build.py",
+    "scripts/code-map/narrative.py",
+    "scripts/code-map/flows.py",
+    "scripts/code-map/explain.py",
+    "scripts/code-map/sandbox.json",
+    "scripts/code-map/revision",
+}
+
+
+class MapPinsMismatch(ValueError):
+    """The scanned project's verification pins are missing or different."""
 
 
 def _read(root, name):
@@ -73,8 +87,12 @@ def attach(repo, files):
         "sha256": REFERENCE,
     }:
         raise ValueError("unapproved code map revision")
-    if json.loads(files.get("team/sandbox/map-pins.json", "{}")) != PINS:
-        raise ValueError("missing or changed pins")
+    try:
+        pins = json.loads(files.get(PIN_FILE, "{}"))
+    except json.JSONDecodeError:
+        raise MapPinsMismatch("missing or changed pins") from None
+    if pins != PINS:
+        raise MapPinsMismatch("missing or changed pins")
     inputs = {MAP: _read(repo, MAP)} if repo == Path("/work/repo") else _reviewed(repo)
     page = _verified(inputs.pop(MAP), HTML)
     source = _verified(_reference(repo, page), REFERENCE)

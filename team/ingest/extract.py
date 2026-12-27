@@ -9,6 +9,10 @@ from pathlib import Path
 from .net import MAX_BYTES
 
 
+class UnsupportedPageType(ValueError):
+    """Reopening a public page permits only text, never native decoding."""
+
+
 class Article(HTMLParser):
     hidden = {
         "script",
@@ -106,11 +110,14 @@ def native(data):
     return proc.stdout.decode("utf-8")
 
 
-def extract(data, kind, title, chat=False):
+def extract(data, kind, title, chat=False, *, page_only=False):
     if not 0 < len(data) <= MAX_BYTES:
         raise ValueError("invalid document size")
     mime = kind.partition(";")[0].strip().lower()
-    if data.startswith((b"%PDF-", b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")):
+    binary = data.startswith((b"%PDF-", b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff"))
+    if page_only and (binary or mime not in ("text/html", "text/plain", "text/markdown")):
+        raise UnsupportedPageType("text pages only")
+    if binary:
         text = native(data)
     elif mime in (
         "text/plain",
@@ -120,7 +127,7 @@ def extract(data, kind, title, chat=False):
         "text/csv",
         "text/x-markdown",
     ):
-        charset = re.search(r"charset=[\"']?([-a-zA-Z0-9_]+)", kind, re.I)
+        charset = re.search(r";\s*charset\s*=\s*[\"']?([-a-zA-Z0-9_]+)", kind, re.I)
         encoding = charset[1].lower() if charset else "utf-8-sig"
         if encoding not in ("utf-8", "utf-8-sig", "utf8", "cp949", "euc-kr", "us-ascii", "iso-8859-1"):
             raise ValueError("unsupported charset")

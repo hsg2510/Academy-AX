@@ -123,6 +123,56 @@ class Project(unittest.TestCase):
 class MapInputs(unittest.TestCase):
     """AX-HERMES-07 The real map and a bounded reference tree accompany only Engineering."""
 
+    def test_listener_without_map_pins_in_generic_support(self):
+        """AX-RUN-11 The map verifier and its file list must come from the same version."""
+        from . import source
+
+        repo = Path(__file__).resolve().parents[2]
+        pins = "team/sandbox/map-pins.json"
+        with patch.object(source, "SUPPORT", source.SUPPORT - {pins}):
+            copy = source.snapshot(repo, engineering=True, support=True)
+            self.assertEqual(copy[pins], (repo / pins).read_text())
+            self.assertIn("docs/code-map.html", copy.keys())
+            self.assertNotIn(pins, source.snapshot(repo, support=True).keys())
+            self.assertFalse(source.allowed(pins, engineering=True))
+
+    def test_missing_or_changed_map_pins_stop_before_docker(self):
+        """AX-RUN-11 A stale list can be fixed, but absent or changed pins must fail."""
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("team.sandbox.IMAGE") as image,
+            patch("team.sandbox._docker") as docker,
+        ):
+            image.read_text.return_value = "sha256:" + "1" * 64
+            root = Path(tmp).resolve()
+            files = self._inputs()
+            pins = root / "team/sandbox/map-pins.json"
+            for name, text in files.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                if path != pins:
+                    path.write_text(text)
+            for content in (None, '{"html":"changed"}'):
+                if content:
+                    pins.write_text(content)
+                with self.assertRaisesRegex(ValueError, "missing or changed pins") as failed:
+                    with Sandbox("engineering", root):
+                        self.fail("invalid project reached container")
+                self.assertEqual(type(failed.exception).__name__, "MapPinsMismatch")
+            docker.assert_not_called()
+
+    def test_missing_generator_module(self):
+        """AX-RUN-11 A file excluded during scanning must not leave an unusable copy."""
+        from . import source
+
+        repo = Path(__file__).resolve().parents[2]
+        clean = source.clean
+        with patch.object(
+            source, "clean", lambda text, name: name != "scripts/code-map/explain.py" and clean(text, name)
+        ):
+            with self.assertRaisesRegex(ValueError, "incomplete code map"):
+                source.snapshot(repo, engineering=True, support=True)
+
     def test_full_project(self):
         from .source import TOTAL, snapshot
 
@@ -132,6 +182,9 @@ class MapInputs(unittest.TestCase):
         path = f".ade/code-map/{revision}.json"
         for name in (
             "scripts/code-map/build.py",
+            "scripts/code-map/explain.py",
+            "scripts/code-map/flows.py",
+            "scripts/code-map/narrative.py",
             "scripts/code-map/sandbox.json",
             "team/sandbox/map-pins.json",
             path,

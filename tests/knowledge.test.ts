@@ -68,3 +68,6 @@ test('AX-FIG-05 도달하고 돌아올 수 있는 프로토타입', () => {
 test('AX-FIG-06 AX-FIG-07 디자인 시스템 바인딩과 검증된 화면 전환', () => {
     verify('team.design.test_prototype');
 });
+test('AX-RUN-10 AX-RUN-12 공개 페이지 재열람과 작업 중단 단계 기록', () => {
+    verify('team.test_interruptions');
+});

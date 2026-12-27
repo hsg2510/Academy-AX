@@ -37,17 +37,6 @@ SUPPORT = {
     ".prettierrc",
     "AGENTS.md",
     "scripts/team",
-    "team/sandbox/map-pins.json",
-    "scripts/code-map/build.py",
-    "scripts/code-map/narrative.py",
-    "scripts/code-map/flows.py",
-    "scripts/code-map/explain.py",
-    "scripts/code-map/sandbox.json",
-    "scripts/code-map/revision",
-    "scripts/code-map/template.html",
-    "scripts/code-map/knowledge.json",
-    "scripts/code-map/special.json",
-    "scripts/code-map/core.json",
     "docs/project-map.html",
     "team/roles/secretary.md",
     "team/slack/apps/secretary.json",
@@ -161,18 +150,18 @@ def _directory(path, engineering, support):
     return support and (str(path) in SUPPORT_DIRS or str(path.parent) == "team/skills")
 
 
-def _walk(repo, engineering, support):
+def _walk(repo, engineering, support_files):
     def fail(error):
         raise error
 
     for base, dirs, files, directory in os.fwalk(repo, follow_symlinks=False, onerror=fail):
         prefix = Path(base).relative_to(repo)
-        dirs[:] = [d for d in dirs if _directory(prefix / d, engineering, support)]
+        dirs[:] = [d for d in dirs if _directory(prefix / d, engineering, bool(support_files))]
         for filename in files:
             name = (prefix / filename).as_posix()
             if allowed(name, engineering) or (
-                support
-                and (name in SUPPORT or (MATERIAL.fullmatch(name) and not PRIVATE.search(name)))
+                support_files
+                and (name in support_files or (MATERIAL.fullmatch(name) and not PRIVATE.search(name)))
             ):
                 yield name, directory, filename
 
@@ -185,7 +174,13 @@ def snapshot(repo, strict=False, *, engineering=False, support=False):
             folder = repo / root
             if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
                 raise ValueError("unsafe root")
-    for name, directory, filename in _walk(repo, engineering, support):
+    support_files = SUPPORT if support else set()
+    if engineering and support:
+        # Load the verifier and its input list together, even in a long-lived listener.
+        from . import code_map
+
+        support_files = SUPPORT | code_map.INPUTS
+    for name, directory, filename in _walk(repo, engineering, support_files):
         try:
             text = read_file(directory, filename, launcher=name == "scripts/team")
         except (OSError, UnicodeError):
@@ -199,9 +194,9 @@ def snapshot(repo, strict=False, *, engineering=False, support=False):
         if size > TOTAL or len(data) > 300:
             raise ValueError("source limit")
     if engineering and support:
-        from .code_map import attach
-
-        attach(repo, data)
+        code_map.attach(repo, data)
+        if code_map.MAP in data and not code_map.INPUTS.issubset(data):
+            raise ValueError("incomplete code map inputs")
         if sum(len(text.encode()) for text in data.values()) > TOTAL or len(data) > 300:
             raise ValueError("source limit")
     return data

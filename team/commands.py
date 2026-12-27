@@ -11,6 +11,7 @@ from .archive import Versions
 from .brain import Brain
 from .budget import task
 from .inputs import figma, github, persist
+from .journal import diagnostics
 from .ledger import Ledger
 from .model import Subscription
 from .settings import CHANNEL, REPO, ROOT, STATE, TEAM
@@ -146,14 +147,7 @@ def operate(journal, args):
                 r[0]: r[1] for r in db.execute("SELECT delivery,count(*) FROM runs GROUP BY delivery")
             }
             status["recent_runs"] = [
-                dict(
-                    ts=ts,
-                    delivery=delivery,
-                    roles={
-                        role: dict(actions=row.get("actions", []), error=row.get("error"))
-                        for role, row in json.loads(results).items()
-                    },
-                )
+                dict(ts=ts, delivery=delivery, roles=diagnostics(results))
                 for ts, delivery, results in db.execute(
                     "SELECT ts,delivery,results FROM runs ORDER BY ts DESC LIMIT 8"
                 )

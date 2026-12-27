@@ -1,5 +1,6 @@
 """A channel owns its inbox, evidence and generated views."""
 
+import json
 import os
 import re
 import sqlite3
@@ -8,8 +9,22 @@ from pathlib import Path
 from typing import Optional
 
 from team.contracts import Message
+from team.worker import ROLES
 
 from .evidence import build_context, label, snapshot
+
+
+def diagnostics(results):
+    """Keep report text, command arguments and patches out of operational summaries."""
+    return {
+        role: dict(
+            actions=row.get("actions", []),
+            error=row.get("error"),
+            issues=[dict(stage=i["stage"], error=i["error"]) for i in row.get("issues", [])],
+        )
+        for role, row in json.loads(results).items()
+        if role in ROLES
+    }
 
 
 def _read_docs(repo: Path):
@@ -71,6 +86,27 @@ class Journal:
 
     def transaction(self):
         return self._connect()
+
+    def thread_diagnostics(self, m):
+        """Project only execution metadata for an author's own earlier thread requests."""
+        self.context_scope(m)
+        if not m.thread or m.thread == m.ts:
+            return []
+        with self._connect() as db:
+            db.execute("BEGIN")
+            excluded = self._withdrawn(db, "99999999999.999999999")
+            rows = db.execute(
+                """SELECT ts,results FROM messages JOIN runs USING(ts)
+                   WHERE thread=? AND author=? AND state='done'
+                   AND (length(ts),ts)<(length(?),?)
+                   ORDER BY length(ts) DESC, ts DESC LIMIT 4""",
+                (m.thread, m.user, m.ts, m.ts),
+            )
+            return [
+                dict(ts=ts, roles=diagnostics(results))
+                for ts, results in rows
+                if ts not in excluded
+            ]
 
     def message(self, row):
         return Message(*self._scope, *row[:4], row["source"].split("/archives/")[0])
