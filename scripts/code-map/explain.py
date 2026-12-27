@@ -1,4 +1,4 @@
-"""Local, content-addressed feature explanations. Only the ADE completion step invokes Codex."""
+"""Local, content-addressed feature explanations. Only the ADE completion step invokes the AI provider."""
 import ast
 import hashlib
 import json
@@ -156,16 +156,20 @@ def request(batch):
     return ask(prompt, batch)
 
 
-def ask(prompt, batch):
-    command = [str(Path.home()/".local/bin/codex"), "exec", "--ignore-user-config", "--ephemeral",
-               "--skip-git-repo-check", "--sandbox", "read-only", "--disable", "shell_tool",
-               "--disable", "unified_exec", "--disable", "apps", "-c", 'web_search="disabled"',
-               "-c", 'model_reasoning_effort="low"', "-"]
-    with tempfile.TemporaryDirectory() as work:
-        result = subprocess.run(command, cwd=work, input=prompt + json.dumps(batch, ensure_ascii=False),
-                                env=dict(HOME=str(Path.home()), PATH="/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
-                                         LANG="en_US.UTF-8"), capture_output=True, text=True, timeout=180, check=True)
-        return result.stdout
+def object_schema(fields):
+    return dict(type="object", properties=fields, required=list(fields), additionalProperties=False)
+
+
+def ask(prompt, batch, *, groups=None):
+    text = dict(type="string")
+    fields = (dict(title=text, group=dict(type="string", enum=groups)) if groups
+              else dict(purpose=text, process=text))
+    schema = object_schema({key: object_schema(fields) for key in batch})
+    message = dict(input=prompt + json.dumps(batch, ensure_ascii=False), schema=schema)
+    adapter = Path(__file__).with_name("ade.ts")
+    result = subprocess.run(["node", str(adapter)], input=json.dumps(message, ensure_ascii=False),
+                            stdout=subprocess.PIPE, text=True, timeout=200, check=True)
+    return result.stdout
 
 
 _writing = threading.Lock()

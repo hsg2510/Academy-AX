@@ -4,9 +4,10 @@
 
 ## 개발 절차
 
-코드를 쓰거나 고칠 때는 [ade-develop skill](.agents/skills/ade-develop/SKILL.md)을 따른다. 명세 → 테스트와 구현 → 품질 검사와 리팩토링 → QA → 버그의 회귀 테스트 순서로 진행한다.
+코드를 쓰거나 고칠 때는 [ade-develop skill](.agents/skills/ade-develop/SKILL.md)을 따른다. 명세 → 인터페이스 설계(IOD) → 테스트와 구현 → 품질 검사와 리팩토링 → QA → 버그의 회귀 테스트 → 코드 지도 갱신 순서로 진행한다.
 
 - 기능 명세는 `docs/specs/`에 둔다. 동작을 바꾸면 명세를 먼저 고친다.
+- 구현 전에 스킬의 규모별 IOD 기준을 적용한다. 전체·변경 설계는 `docs/designs/`에 두고 구현 진입 조건을 확인한다.
 - 테스트 제목에 증명하는 인수 조건이나 버그의 ID를 적는다.
 - `docs/qa/`는 `pnpm ade qa`가 관리한다. 상태를 손으로 바꾸지 않는다.
 

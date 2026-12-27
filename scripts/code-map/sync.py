@@ -23,7 +23,7 @@ core는 요청·실행 및 공통 업무, knowledge는 팀 지식, special은 �
 
 
 def classify(batch):
-    return json.loads(explain.ask(CLASSIFY, batch))
+    return json.loads(explain.ask(CLASSIFY, batch, groups=GROUPS))
 
 
 def identities(data):
