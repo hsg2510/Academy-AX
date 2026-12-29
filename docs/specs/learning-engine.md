@@ -14,7 +14,7 @@ code: [packages/contract, packages/runtime, packages/components-basic, packages/
 
 ## 범위 밖
 
-- 화면과 React 뷰를 만들지 않는다. 3단계 공용 Preview에서 다룬다.
+- 화면과 React 뷰를 만들지 않는다. [공용 화면](learning-preview.md)에서 다룬다.
 - 자연어 해석, 편집 명령, 리비전 저장, 배포를 다루지 않는다. 저작 단계의 책임이다.
 - 제출 횟수와 힌트 공개 기록을 저장하지 않는다. 서버의 학습 기록이 소유한다.
 - 컴포넌트가 이벤트와 액션을 선언하지 않는다. 현재 수업에는 이를 사용하는 활동이 없다.
