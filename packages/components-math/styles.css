@@ -1,0 +1,110 @@
+.learning-graph {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 16px 32px;
+}
+
+.learning-graph > svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.learning-graph text {
+    fill: var(--learning-muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.learning-grid {
+    stroke: var(--learning-line);
+    stroke-width: 1;
+}
+
+.learning-axis line {
+    stroke: var(--learning-ink);
+    stroke-width: 1.75;
+}
+
+.learning-axis path {
+    fill: var(--learning-ink);
+}
+
+.learning-graph .learning-axis text {
+    fill: var(--learning-ink);
+    font-size: 18px;
+    font-style: italic;
+    font-weight: 600;
+}
+
+/* 흰 테두리를 둘러 격자와 겹쳐도 글자가 또렷하다. */
+.learning-graph .learning-formula {
+    fill: var(--learning-accent);
+    stroke: var(--learning-surface);
+    stroke-width: 5;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.learning-variable,
+.learning-exponent {
+    font-style: italic;
+}
+
+.learning-exponent {
+    font-size: 14px;
+}
+
+.learning-curve {
+    fill: none;
+    stroke: var(--learning-accent);
+    stroke-width: 3;
+    stroke-linejoin: round;
+}
+
+.learning-dot {
+    fill: var(--learning-point);
+    stroke: var(--learning-surface);
+    stroke-width: 2;
+}
+
+.learning-graph table {
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.learning-graph caption {
+    padding-bottom: 4px;
+    font-weight: 600;
+    text-align: left;
+}
+
+.learning-graph :is(th, td) {
+    padding: 6px 0;
+    border-bottom: 1px solid var(--learning-line);
+    font-weight: 400;
+    text-align: right;
+}
+
+.learning-graph thead th {
+    color: var(--learning-muted);
+    font-style: italic;
+}
+
+.learning-graph :is(th, td) + :is(th, td) {
+    min-width: 7em;
+    padding-left: 16px;
+}
+
+.learning-graph td {
+    font-weight: 700;
+}
+
+@media (max-width: 640px) {
+    .learning-graph {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

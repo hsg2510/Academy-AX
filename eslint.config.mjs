@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import tseslint from 'typescript-eslint';
 import eslintPluginUnicorn from 'eslint-plugin-unicorn';
 import eslintConfigPrettier from 'eslint-config-prettier';
+import reactHooks from 'eslint-plugin-react-hooks';
 import pluginVue from 'eslint-plugin-vue';
 import vueParser from 'vue-eslint-parser';
 import maxLinesPerClass from './scripts/eslint/max-lines-per-class.mjs';
@@ -27,38 +28,58 @@ const RESTRICTED_SYNTAX = [
     },
 ];
 
-/** 패키지가 참조할 수 있는 외부 모듈. 여기에 없는 모듈과 비공개 하위 경로는 거부한다. */
+const REACT_FILES = ['**/*.tsx', 'packages/renderer-react/src/**/*.ts'];
+
+/** 폴더가 참조할 수 있는 외부 모듈. 여기에 없는 모듈과 비공개 하위 경로는 거부한다. */
+const VIEW_IMPORTS = ['@learning/renderer-react', 'react', 'zod'];
 const PACKAGE_IMPORTS = {
-    contract: ['zod', 'zod/locales'],
-    runtime: ['@learning/contract'],
-    'components-basic': ['@learning/contract', 'zod'],
-    'components-math': ['@learning/contract', 'zod'],
+    'contract/src': ['zod', 'zod/locales'],
+    'runtime/src': ['@learning/contract'],
+    'components-basic/src': ['@learning/contract', 'zod'],
+    'components-math/src': ['@learning/contract', 'zod'],
+    'renderer-react/src': ['@learning/contract', '@learning/runtime', 'react', 'zod'],
+    'answer-http/src': ['@learning/contract', '@learning/runtime', 'zod'],
+    // 화면은 바로 위 폴더의 컴포넌트 정의도 참조한다. 뒤의 규칙이 앞의 규칙을 대체한다.
+    'components-basic/src/react': VIEW_IMPORTS,
+    'components-math/src/react': VIEW_IMPORTS,
 };
 
-const packageBoundaries = Object.entries(PACKAGE_IMPORTS).map(([name, allowed]) => ({
-    files: [`packages/${name}/src/**/*.ts`],
+/** 파일 위쪽의 import 선언만 허용해 참조 검사를 우회하지 못하게 한다. */
+const STATIC_IMPORTS = {
+    selector: 'ImportExpression, TSImportType',
+    message: '패키지 경계를 검사할 수 있도록 파일 위쪽의 import 선언을 사용하세요.',
+};
+
+function restrictImports(regex, message) {
+    return ['error', { patterns: [{ regex, message }] }];
+}
+
+const packageBoundaries = Object.entries(PACKAGE_IMPORTS).map(([folder, allowed]) => {
+    const isView = folder.endsWith('/react');
+    // 정의에서 화면을 참조하면 엔진만 쓰는 프로젝트에도 React가 필요해진다.
+    const local = isView ? String.raw`\.\.?/(?!.*\.\.)` : String.raw`\./(?!react/|.*\.\.)`;
+    return {
+        files: [`packages/${folder}/**/*.{ts,tsx}`],
+        rules: {
+            'no-restricted-imports': restrictImports(
+                `^(?!${local}|(?:${allowed.join('|')})$)`,
+                `${folder}이(가) 참조할 수 있는 모듈은 ${allowed.join(', ')}입니다.`
+            ),
+            'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, STATIC_IMPORTS],
+        },
+    };
+});
+
+const appBoundaries = {
+    files: ['apps/**/*.{ts,tsx}'],
     rules: {
-        'no-restricted-imports': [
-            'error',
-            {
-                patterns: [
-                    {
-                        regex: String.raw`^(?!\./(?!.*\.\.)|(?:${allowed.join('|')})$)`,
-                        message: `${name}이(가) 참조할 수 있는 모듈은 ${allowed.join(', ')}입니다.`,
-                    },
-                ],
-            },
-        ],
-        'no-restricted-syntax': [
-            'error',
-            ...RESTRICTED_SYNTAX,
-            {
-                selector: 'ImportExpression, TSImportType',
-                message: '패키지 경계를 검사할 수 있도록 파일 위쪽의 import 선언을 사용하세요.',
-            },
-        ],
+        'no-restricted-imports': restrictImports(
+            String.raw`^(?:\.\./)+(?:packages|apps)/|^@learning/(?:[^/]+/(?:src|dist)|studio|learn)(?:/|$)`,
+            '앱은 패키지의 공개 진입점만 참조하고 다른 앱은 참조하지 않습니다.'
+        ),
+        'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, STATIC_IMPORTS],
     },
-}));
+};
 
 export default defineConfig(
     includeIgnoreFile(fileURLToPath(new URL('.gitignore', import.meta.url)), {
@@ -67,6 +88,7 @@ export default defineConfig(
     {
         ignores: [
             '**/dist/**',
+            '**/.next/**',
             '**/node_modules/**',
             '**/.worktrees/**',
             '**/.claude/worktrees/**',
@@ -198,6 +220,8 @@ export default defineConfig(
         files: ['**/*.{js,jsx,mjs,cjs}'],
         extends: [tseslint.configs.disableTypeChecked],
     },
+    { files: REACT_FILES, ...reactHooks.configs.flat.recommended },
     ...packageBoundaries,
+    appBoundaries,
     eslintConfigPrettier
 );
