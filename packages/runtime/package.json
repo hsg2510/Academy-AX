@@ -1,0 +1,39 @@
+{
+    "name": "@learning/runtime",
+    "version": "0.1.0",
+    "private": true,
+    "description": "수업 실행과 채점",
+    "type": "module",
+    "sideEffects": false,
+    "files": [
+        "dist"
+    ],
+    "exports": {
+        ".": {
+            "@learning/source": "./src/index.ts",
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        }
+    },
+    "publishConfig": {
+        "exports": {
+            ".": {
+                "types": "./dist/index.d.ts",
+                "default": "./dist/index.js"
+            }
+        }
+    },
+    "scripts": {
+        "build": "tsc -p tsconfig.build.json",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run --root ../.. packages/runtime/"
+    },
+    "peerDependencies": {
+        "@learning/contract": "workspace:^"
+    },
+    "devDependencies": {
+        "@learning/contract": "workspace:^",
+        "typescript": "catalog:",
+        "vitest": "4.1.12"
+    }
+}

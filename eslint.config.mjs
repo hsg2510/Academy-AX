@@ -14,6 +14,52 @@ const TEST_FILE_GLOBS = [
     '**/*.spec.{ts,tsx,mts,cts}',
 ];
 
+const RESTRICTED_SYNTAX = [
+    {
+        selector: 'TSAsExpression > TSAsExpression',
+        message:
+            'Double assertion (as unknown as T) is forbidden. Use proper generic typing instead.',
+    },
+    {
+        selector: 'TSEnumDeclaration',
+        message:
+            'Do not use TypeScript enums. Use plain objects with "as const" or union types instead.',
+    },
+];
+
+/** 패키지가 참조할 수 있는 외부 모듈. 여기에 없는 모듈과 비공개 하위 경로는 거부한다. */
+const PACKAGE_IMPORTS = {
+    contract: ['zod', 'zod/locales'],
+    runtime: ['@learning/contract'],
+    'components-basic': ['@learning/contract', 'zod'],
+    'components-math': ['@learning/contract', 'zod'],
+};
+
+const packageBoundaries = Object.entries(PACKAGE_IMPORTS).map(([name, allowed]) => ({
+    files: [`packages/${name}/src/**/*.ts`],
+    rules: {
+        'no-restricted-imports': [
+            'error',
+            {
+                patterns: [
+                    {
+                        regex: String.raw`^(?!\./(?!.*\.\.)|(?:${allowed.join('|')})$)`,
+                        message: `${name}이(가) 참조할 수 있는 모듈은 ${allowed.join(', ')}입니다.`,
+                    },
+                ],
+            },
+        ],
+        'no-restricted-syntax': [
+            'error',
+            ...RESTRICTED_SYNTAX,
+            {
+                selector: 'ImportExpression, TSImportType',
+                message: '패키지 경계를 검사할 수 있도록 파일 위쪽의 import 선언을 사용하세요.',
+            },
+        ],
+    },
+}));
+
 export default defineConfig(
     includeIgnoreFile(fileURLToPath(new URL('.gitignore', import.meta.url)), {
         gitignoreResolution: true,
@@ -96,19 +142,7 @@ export default defineConfig(
             'unicorn/prevent-abbreviations': 'off',
             'unicorn/no-null': 'off',
 
-            'no-restricted-syntax': [
-                'error',
-                {
-                    selector: 'TSAsExpression > TSAsExpression',
-                    message:
-                        'Double assertion (as unknown as T) is forbidden. Use proper generic typing instead.',
-                },
-                {
-                    selector: 'TSEnumDeclaration',
-                    message:
-                        'Do not use TypeScript enums. Use plain objects with "as const" or union types instead.',
-                },
-            ],
+            'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX],
             '@typescript-eslint/no-restricted-types': [
                 'error',
                 {
@@ -164,5 +198,6 @@ export default defineConfig(
         files: ['**/*.{js,jsx,mjs,cjs}'],
         extends: [tseslint.configs.disableTypeChecked],
     },
+    ...packageBoundaries,
     eslintConfigPrettier
 );

@@ -1,5 +1,5 @@
 {
-    "exclude": [".ade", "node_modules", "dist"],
+    "exclude": [".ade", "node_modules", "dist", "packages/*/dist"],
     "compilerOptions": {
         "target": "ES2022",
         "lib": ["dom", "dom.iterable", "esnext"],
@@ -9,6 +9,7 @@
         "esModuleInterop": true,
         "module": "esnext",
         "moduleResolution": "bundler",
+        "customConditions": ["@learning/source"],
         "isolatedModules": true,
         "noUnusedLocals": true,
         "noUnusedParameters": true,

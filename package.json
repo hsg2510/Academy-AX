@@ -8,7 +8,8 @@
         "setup:ade": "sh scripts/setup-ade.sh",
         "ade": "node .ade/tools/source/apps/cli/dist/index.js",
         "qa:check": "pnpm ade qa check",
-        "typecheck": "tsc --noEmit",
+        "build": "pnpm -r run build",
+        "typecheck": "tsc --noEmit && pnpm -r run typecheck",
         "lint": "eslint . --max-warnings=0",
         "lint:fix": "eslint . --fix",
         "format": "prettier --write . --ignore-unknown",
@@ -19,18 +20,23 @@
     },
     "devDependencies": {
         "@eslint/config-helpers": "^0.7.0",
+        "@learning/components-basic": "workspace:*",
+        "@learning/components-math": "workspace:*",
+        "@learning/contract": "workspace:*",
+        "@learning/runtime": "workspace:*",
+        "@playwright/test": "1.66.1",
         "@types/node": "22.20.8",
         "eslint": "^9.39.4",
         "eslint-config-prettier": "^10.1.8",
         "eslint-plugin-unicorn": "^64.0.0",
         "eslint-plugin-vue": "^10.9.1",
         "prettier": "^3.8.1",
+        "tsx": "^4.21.0",
         "typescript": "^5.9.2",
         "typescript-eslint": "^8.0.0",
-        "vue-eslint-parser": "^10.4.0",
         "vitest": "4.1.12",
-        "@playwright/test": "1.66.1",
-        "tsx": "^4.21.0"
+        "vue-eslint-parser": "^10.4.0",
+        "zod": "catalog:"
     },
     "engines": {
         "node": ">=24.22.1"

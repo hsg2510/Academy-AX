@@ -31,6 +31,19 @@ python3 -B scripts/code-map/finish.py
 
 Academy-AX는 Python 호출 트리와 변경 비교를 유지하기 위해 7단계에서 전용 지도 생성기를 사용한다. 공급자 실행은 ADE에 맡긴다. 팀 Hermes의 모델 설정은 별도다.
 
+## 학습 엔진
+
+`packages/`에 화면 없이 수업을 검증, 실행, 채점하는 패키지가 있다. [타입 관계와 호출 흐름](docs/architecture/learning-engine.md)부터 읽는다.
+
+| 패키지                       | 책임                                |
+| ---------------------------- | ----------------------------------- |
+| `@learning/contract`         | 수업 형식, 플러그인 계약, 수업 검증 |
+| `@learning/runtime`          | 수업 실행과 채점                    |
+| `@learning/components-basic` | 텍스트, 슬라이더, 객관식            |
+| `@learning/components-math`  | 지수함수 그래프                     |
+
+개발과 테스트는 소스를 직접 사용하므로 빌드가 필요 없다. `pnpm build`는 배포용 `dist/`를 만든다.
+
 ## 개발과 검증
 
 [개발 규칙](AGENTS.md)에 따라 [기능 명세](docs/specs/README.md)를 먼저 작성한다.
