@@ -4,7 +4,7 @@
 
 [업무 흐름도](docs/project-map.html) · 저장소에서 HTML을 브라우저로 열면 전체 구조와 업무별 처리 단계, 구현 파일, 설계와 명세를 확인할 수 있다.
 
-[ADE 0.5.0](https://github.com/hsg2510/Auto-Develop-Everything/tree/5ba1cdf1a7a6111094401dbb98a299d9e99e9c2d)의 개발 절차와 QA 도구를 사용한다. 앱 프레임워크는 아직 정하지 않았다.
+[ADE 0.5.0](https://github.com/hsg2510/Auto-Develop-Everything/tree/5ba1cdf1a7a6111094401dbb98a299d9e99e9c2d)의 개발 절차와 QA 도구를 사용한다. 앱은 Next.js로 만든다.
 
 ## 최초 설치
 
@@ -31,18 +31,32 @@ python3 -B scripts/code-map/finish.py
 
 Academy-AX는 Python 호출 트리와 변경 비교를 유지하기 위해 7단계에서 전용 지도 생성기를 사용한다. 공급자 실행은 ADE에 맡긴다. 팀 Hermes의 모델 설정은 별도다.
 
-## 학습 엔진
+## 앱 실행
 
-`packages/`에 화면 없이 수업을 검증, 실행, 채점하는 패키지가 있다. [타입 관계와 호출 흐름](docs/architecture/learning-engine.md)부터 읽는다.
+앱은 빌드한 패키지를 사용한다. 패키지를 고치면 `pnpm build:packages`를 다시 실행한다.
 
-| 패키지                       | 책임                                |
-| ---------------------------- | ----------------------------------- |
-| `@learning/contract`         | 수업 형식, 플러그인 계약, 수업 검증 |
-| `@learning/runtime`          | 수업 실행과 채점                    |
-| `@learning/components-basic` | 텍스트, 슬라이더, 객관식            |
-| `@learning/components-math`  | 지수함수 그래프                     |
+```sh
+pnpm build:packages
+pnpm --filter @learning/studio dev   # http://localhost:4310
+pnpm --filter @learning/learn dev    # http://localhost:4311
+```
 
-개발과 테스트는 소스를 직접 사용하므로 빌드가 필요 없다. `pnpm build`는 배포용 `dist/`를 만든다.
+두 앱은 `contents/exponential-01.json`을 같은 화면으로 실행한다. 로그인이 없으므로 외부에 공개하지 않는다. 구조와 실패 처리는 [화면 설계](docs/designs/learning-preview.md)에 있다.
+
+## 학습 패키지
+
+`packages/`에 수업을 검증, 실행, 채점, 표시하는 패키지가 있다. [타입 관계와 호출 흐름](docs/architecture/learning-engine.md)부터 읽는다.
+
+| 패키지                       | 책임                                             |
+| ---------------------------- | ------------------------------------------------ |
+| `@learning/contract`         | 수업 형식, 플러그인 계약, 수업 검증              |
+| `@learning/runtime`          | 수업 실행과 채점                                 |
+| `@learning/components-basic` | 텍스트, 슬라이더, 객관식. `/react`에 화면이 있다 |
+| `@learning/components-math`  | 지수함수 그래프. `/react`에 화면이 있다          |
+| `@learning/renderer-react`   | 화면 등록, 수업 표시, 답 제출 절차               |
+| `@learning/answer-http`      | 답을 HTTP로 제출하고 서버에서 채점하는 규약      |
+
+단위 테스트는 소스를 직접 사용하므로 빌드가 필요 없다. `pnpm build`는 패키지의 `dist/`와 두 앱을 만든다.
 
 ## 개발과 검증
 
@@ -52,7 +66,7 @@ Academy-AX는 Python 호출 트리와 변경 비교를 유지하기 위해 7단�
 | ------------------- | ---------------------------------------------- |
 | `pnpm check`        | TypeScript, ESLint, Prettier                   |
 | `pnpm test`         | Vitest 테스트와 ADE의 누락된 테스트 판정       |
-| `pnpm e2e`          | Chromium에서 tests/e2e 실행                    |
+| `pnpm e2e`          | 전체를 빌드하고 Chromium에서 tests/e2e 실행    |
 | `pnpm ade qa check` | 명세와 테스트 제목의 ID 대조, 미해결 버그 확인 |
 
 명세가 없어도 QA 검사는 통과할 수 있다. 테스트 실행 결과를 별도로 확인한다.
