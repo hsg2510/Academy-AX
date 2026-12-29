@@ -198,7 +198,8 @@ def definitions(catalog, data):
 
 
 def formatted(rows):
-    return subprocess.run(["pnpm", "exec", "prettier", "--parser", "json"],
+    # pnpm의 버전 경고가 표준 출력에 섞이면 JSON으로 읽을 수 없다.
+    return subprocess.run(["pnpm", "--silent", "exec", "prettier", "--parser", "json"],
                           input=json.dumps(rows, ensure_ascii=False), text=True,
                           capture_output=True, check=True, cwd=build.ROOT if (build.ROOT/"package.json").exists() else None).stdout
 

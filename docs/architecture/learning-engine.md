@@ -2,7 +2,7 @@
 
 [인터페이스 설계](../designs/learning-engine.md)에 선언한 타입이 실제 상황에서 어떻게 만들어지고 이어지는지 설명한다. 지켜야 할 동작은 [기능 명세](../specs/learning-engine.md)에 있다.
 
-아직 구현 전이다. 예제 코드는 선언을 기준으로 타입 검사를 통과했지만 실행할 수는 없다.
+예제에서 `report`는 앱이 제공하는 기록 함수다. 실제로 실행되는 예는 `tests/learning/`에 있다.
 
 ## 1. 전체 흐름
 
@@ -184,7 +184,7 @@ import { createRegistry } from '@learning/contract';
 export const registry = createRegistry([basicPlugin, mathPlugin]);
 ```
 
-앱이 레지스트리에서 직접 컴포넌트를 찾을 일은 거의 없다. 검증 함수에 넘기면 그 안에서 `find`를 호출한다.
+앱이 레지스트리에서 직접 컴포넌트를 찾을 일은 거의 없다. 검증 함수에 넘기면 그 안에서 `lookup`을 호출한다.
 
 ### UC-3 서버가 수업을 검증한다
 
@@ -200,7 +200,7 @@ sequenceDiagram
   S->>V: registry, 수업 JSON
   V->>V: 형식 버전, 구조, ID 검사
   loop 컴포넌트마다
-    V->>R: find(type, version)
+    V->>R: lookup(type, version)
     R-->>V: ComponentLookup
     V->>D: resolve(props)
     D-->>V: ResolvedComponent
@@ -404,7 +404,7 @@ flowchart LR
 | `LearningPlugin`                                        | **교과 개발자**                  | `createRegistry`           | UC-1, 2    |
 | `ComponentDefinition`                                   | `defineComponent`                | 레지스트리, 검증 함수      | UC-1, 3    |
 | `ComponentRegistry`                                     | `createRegistry`                 | 검증 함수                  | UC-2–4     |
-| `ComponentLookup`                                       | `ComponentRegistry.find`         | 검증 함수                  | UC-3, 4    |
+| `ComponentLookup`                                       | `ComponentRegistry.lookup`       | 검증 함수                  | UC-3, 4    |
 | `ResolvedComponent`                                     | `ComponentDefinition.resolve`    | 검증 함수, Runtime         | UC-3–5     |
 | `Grader`                                                | `ResolvedComponent.createGrader` | `gradeAnswer`              | UC-3, 6    |
 | `AuthorLessonDefinition`과 그 안의 변수, 컴포넌트, 평가 | **교사의 저작 결과**             | `validateLesson`           | UC-3       |

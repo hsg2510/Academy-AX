@@ -1,0 +1,74 @@
+{
+    "schemaVersion": 2,
+    "id": "exponential-01",
+    "title": "밑이 바뀌면 그래프는 어떻게 달라질까?",
+    "objective": "x의 부호에 따라 밑의 변화가 함수값에 미치는 영향을 설명한다.",
+    "variables": [
+        {
+            "id": "base",
+            "type": "number",
+            "initial": 2,
+            "min": 1.2,
+            "max": 4,
+            "step": 0.1
+        }
+    ],
+    "components": [
+        {
+            "id": "plot",
+            "type": "math.functionGraph",
+            "version": 1,
+            "props": {
+                "family": "exponential",
+                "probes": [-1, 2]
+            },
+            "bindings": {
+                "base": "base"
+            }
+        },
+        {
+            "id": "control",
+            "type": "basic.slider",
+            "version": 1,
+            "props": {
+                "label": "밑"
+            },
+            "bindings": {
+                "value": "base"
+            }
+        },
+        {
+            "id": "q1",
+            "type": "basic.multipleChoice",
+            "version": 1,
+            "props": {
+                "question": "x > 0에서 밑이 커지면 함수값은?",
+                "options": [
+                    {
+                        "id": "up",
+                        "text": "증가한다"
+                    },
+                    {
+                        "id": "down",
+                        "text": "감소한다"
+                    }
+                ]
+            },
+            "bindings": {}
+        }
+    ],
+    "assessment": [
+        {
+            "componentId": "q1",
+            "key": {
+                "correctOptionId": "up"
+            },
+            "hints": ["x가 1일 때 두 값을 비교해 보세요."],
+            "explanation": "양의 지수에서 양의 밑이 커지면 함수값도 커집니다."
+        }
+    ],
+    "tutorPolicy": {
+        "strategy": "socratic",
+        "allowDirectAnswer": false
+    }
+}

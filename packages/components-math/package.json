@@ -1,0 +1,41 @@
+{
+    "name": "@learning/components-math",
+    "version": "0.1.0",
+    "private": true,
+    "description": "함수 그래프 컴포넌트",
+    "type": "module",
+    "sideEffects": false,
+    "files": [
+        "dist"
+    ],
+    "exports": {
+        ".": {
+            "@learning/source": "./src/index.ts",
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        }
+    },
+    "publishConfig": {
+        "exports": {
+            ".": {
+                "types": "./dist/index.d.ts",
+                "default": "./dist/index.js"
+            }
+        }
+    },
+    "scripts": {
+        "build": "tsc -p tsconfig.build.json",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run --root ../.. packages/components-math/"
+    },
+    "peerDependencies": {
+        "@learning/contract": "workspace:^",
+        "zod": "catalog:"
+    },
+    "devDependencies": {
+        "@learning/contract": "workspace:^",
+        "zod": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "4.1.12"
+    }
+}
