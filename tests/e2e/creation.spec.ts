@@ -14,6 +14,8 @@ const changes = (page: Page): Locator => page.getByRole('region', { name: '변�
 const slider = (page: Page): Locator => page.getByRole('slider', { name: '밑' });
 const newLesson = (page: Page): Locator => page.getByRole('link', { name: '새 수업' });
 
+const examples = (page: Page): Locator => page.getByText('예시 요청', { exact: true });
+
 /** 미리보기에 보이는 객관식 문제 */
 function questions(page: Page): Locator {
     return page.getByRole('group', { name: /에서 밑이 커지면 함수값은\?$/u });
@@ -40,6 +42,12 @@ test('LEARN-CREATE-01 만들 수업을 적으면 새 수업의 내용과 미리�
 }) => {
     await page.goto(NEW);
     await expect(page.getByText(EMPTY)).toBeVisible();
+    await expect(page.getByText('만들 수업을 적으면 내용을 먼저 보여 드립니다')).toBeVisible();
+    await expect(newLesson(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '새로 시작' })).toHaveCount(0);
+    await examples(page).click();
+    await expect(page.getByRole('button', { name: CREATE })).toBeVisible();
+
     await openCreated(page);
     await expect(created(page).getByRole('heading', { level: 3 })).toHaveText([
         '수업 정보 추가',
@@ -64,6 +72,8 @@ test('LEARN-CREATE-03 적용한 새 수업을 이어서 고친다', async ({ pag
     await openCreated(page);
     await page.getByRole('button', { name: '적용' }).click();
     await expect(created(page)).toHaveCount(0);
+    await examples(page).click();
+    await expect(page.getByRole('button', { name: EXTEND })).toBeVisible();
     await input(page, '고칠 내용').fill(EXTEND);
     await page.getByRole('button', { name: '보내기' }).click();
     await expect(changes(page).getByRole('heading', { level: 3 })).toHaveText([
@@ -137,6 +147,29 @@ test('LEARN-CREATE-11 사라질 내용이 있으면 새 수업을 열기 전에 
     await newLesson(page).click();
     await expect(page).toHaveURL(NEW);
     await expect(page.getByText(EMPTY)).toBeVisible();
+});
+
+test('LEARN-CREATE-11 새 탭에서 열면 지금 화면이 남으므로 묻지 않는다', async ({
+    page,
+    context,
+}) => {
+    await page.goto(STUDIO);
+    await input(page, '고칠 내용').fill(REMOVE);
+    await page.getByRole('button', { name: '보내기' }).click();
+    await page.getByRole('button', { name: '적용' }).click();
+    await expect(questions(page)).toHaveCount(1);
+
+    const dialogs: string[] = [];
+    page.on('dialog', (dialog) => {
+        dialogs.push(dialog.message());
+        void dialog.accept();
+    });
+    const opening = context.waitForEvent('page');
+    await newLesson(page).click({ modifiers: ['ControlOrMeta'] });
+    const opened = await opening;
+    await expect(opened.getByText(EMPTY)).toBeVisible();
+    expect(dialogs).toEqual([]);
+    await expect(questions(page)).toHaveCount(1);
 });
 
 test('LEARN-CREATE-13 너비 360에서 새 수업 제안을 받아도 가로로 넘치지 않는다', async ({

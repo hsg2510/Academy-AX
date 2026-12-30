@@ -90,8 +90,15 @@ test('LEARN-REVIEW-04 검토하지 못하면 다시 검토할 수 있다', async
     await expect(proposal(page)).toBeVisible();
 
     await page.unroute(REVIEWS);
+    const held = Promise.withResolvers<true>();
+    await page.route(REVIEWS, async (route) => {
+        await held.promise;
+        await route.continue();
+    });
     await page.getByRole('button', { name: '다시 검토' }).click();
     await expect(review(page)).toBeFocused();
+    await expect(review(page)).toContainText('문구를 검토하고 있습니다');
+    held.resolve(true);
     await expect(warning(page, '안내문 intro 문구')).toBeVisible();
 });
 
@@ -100,6 +107,7 @@ test('LEARN-REVIEW-05 고칠 문장을 고칠 내용의 다음 줄에 넣는다'
     await expect(warning(page, '안내문 intro 문구')).toBeVisible();
     const insert = page.getByRole('button', { name: '고칠 내용에 넣기' });
     await expect(insert).toHaveCount(0);
+    await expect(review(page)).toContainText('그대로 적용할 수 있습니다');
     await page.getByRole('button', { name: '적용' }).click();
 
     await input(page).fill('제목도 바꿔줘');

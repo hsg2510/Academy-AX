@@ -31,9 +31,11 @@ function questions(page: Page): Locator {
     return page.getByRole('group', { name: /에서 밑이 커지면 함수값은\?$/u });
 }
 
+const sendButton = (page: Page): Locator => page.getByRole('button', { name: '보내기' });
+
 async function send(page: Page, text: string): Promise<void> {
     await input(page).fill(text);
-    await page.getByRole('button', { name: '보내기' }).click();
+    await sendButton(page).click();
 }
 
 async function openProposal(page: Page): Promise<void> {
@@ -57,12 +59,34 @@ test('LEARN-AUTHOR-01 부분 수정을 요청하면 바뀐 항목과 미리보�
         .locator('dl > div')
         .filter({ has: page.getByText('정답', { exact: true }) });
     await expect(answer.locator('ins')).toHaveText('새 값 변하지 않는다');
+    // 종류와 버전처럼 제목에 드러난 값은 적지 않는다.
+    await expect(added.getByRole('term')).toHaveText([
+        '위치',
+        '질문',
+        '선택지',
+        '힌트',
+        '해설',
+        '정답',
+    ]);
+    await expect(added.getByText('객관식 문제 q2 다음')).toBeVisible();
     await expect(proposal(page).getByText('그대로인 항목')).toHaveText(
         '그대로인 항목: 안내문 intro, 함수 그래프 plot, 슬라이더 control, 객관식 문제 q1, 객관식 문제 q2'
     );
 
+    await expect(proposal(page)).toContainText('정답과 해설이 맞는지는 자동으로 검토하지 않으니');
+
+    await expect(page.getByRole('banner')).toContainText('제안 미리보기');
     await expect(questions(page)).toHaveCount(3);
     await expect(slider(page)).toHaveAttribute('max', '5');
+});
+
+test('LEARN-AUTHOR-01 앞선 대화가 길어도 첫 번째로 바뀐 항목부터 보인다', async ({ page }) => {
+    for (const count of [1, 2, 3, 4]) {
+        await send(page, VAGUE);
+        await expect(page.getByText(VAGUE_REPLY)).toHaveCount(count);
+    }
+    await openProposal(page);
+    await expect(proposal(page).getByRole('heading', { level: 3 }).first()).toBeInViewport();
 });
 
 test('LEARN-AUTHOR-03 적용한 제안이 다음 요청의 기준이 된다', async ({ page }) => {
@@ -102,10 +126,12 @@ test('LEARN-AUTHOR-05 검사에 실패한 제안은 미리보기와 수업을 �
 });
 
 test('LEARN-AUTHOR-10 모호한 요청에는 되묻고 수업을 바꾸지 않는다', async ({ page }) => {
+    await slider(page).fill('3');
     await send(page, VAGUE);
     await expect(page.getByText(VAGUE_REPLY)).toBeVisible();
     await expect(proposal(page)).toHaveCount(0);
     await expect(questions(page)).toHaveCount(2);
+    await expect(slider(page)).toHaveValue('3');
 });
 
 test('LEARN-AUTHOR-11 응답을 기다리는 동안 요청을 다시 보내지 않는다', async ({ page }) => {
@@ -118,6 +144,7 @@ test('LEARN-AUTHOR-11 응답을 기다리는 동안 요청을 다시 보내지 �
     });
     await send(page, ADD);
     await expect(page.getByText('제안을 만들고 있습니다')).toBeVisible();
+    await expect(sendButton(page)).toHaveAttribute('aria-disabled', 'true');
     await input(page).fill(REMOVE);
     await input(page).press('Enter');
     await expect(input(page)).toHaveValue(REMOVE);
@@ -127,15 +154,31 @@ test('LEARN-AUTHOR-11 응답을 기다리는 동안 요청을 다시 보내지 �
 });
 
 test('LEARN-AUTHOR-12 서버에 연결하지 못하면 입력한 요청을 남긴다', async ({ page }) => {
+    await slider(page).fill('3');
     await page.route('**/api/proposals', (route) => route.abort());
     await send(page, ADD);
     await expect(page.getByText('서버에 연결하지 못했습니다. 다시 보내 주세요.')).toBeVisible();
     await expect(input(page)).toHaveValue(ADD);
     await expect(questions(page)).toHaveCount(2);
+    await expect(slider(page)).toHaveValue('3');
 
     await page.unroute('**/api/proposals');
     await input(page).press('Enter');
     await expect(proposal(page)).toBeVisible();
+});
+
+test('LEARN-AUTHOR-12 기다리는 동안 새로 적은 글은 연결에 실패해도 남긴다', async ({ page }) => {
+    const gate = Promise.withResolvers<boolean>();
+    await page.route('**/api/proposals', async (route) => {
+        await gate.promise;
+        await route.abort();
+    });
+    await send(page, ADD);
+    await expect(input(page)).toHaveValue('');
+    await input(page).fill(REMOVE);
+    gate.resolve(true);
+    await expect(page.getByText('서버에 연결하지 못했습니다. 다시 보내 주세요.')).toBeVisible();
+    await expect(input(page)).toHaveValue(REMOVE);
 });
 
 test('LEARN-AUTHOR-13 제안을 결정하기 전에는 새 요청을 보낼 수 없다', async ({ page }) => {
@@ -144,6 +187,7 @@ test('LEARN-AUTHOR-13 제안을 결정하기 전에는 새 요청을 보낼 수 
     await input(page).fill(REMOVE);
     await input(page).press('Enter');
     await expect(page.getByText('제안을 적용하거나 버린 뒤에 보낼 수 있습니다')).toBeVisible();
+    await expect(sendButton(page)).toHaveAttribute('aria-disabled', 'true');
     await expect(input(page)).toHaveValue(REMOVE);
     await expect(proposal(page)).toHaveText(before ?? '');
 });
@@ -182,9 +226,16 @@ test('LEARN-AUTHOR-16 쓸 수 없는 요청은 보내지 않고 이유를 보여
     await send(page, '   ');
     await expect(page.getByText('고칠 내용을 적어 주세요')).toBeVisible();
     await send(page, '가'.repeat(501));
-    await expect(page.getByText('500자까지 적을 수 있습니다. 지금은 501자입니다.')).toBeVisible();
+    const problem = '500자까지 적을 수 있습니다. 지금은 501자입니다.';
+    await expect(page.getByText(problem)).toBeVisible();
+    await expect(input(page)).toHaveAttribute('aria-invalid', 'true');
+    await expect(input(page)).toHaveAccessibleDescription(problem);
     await expect(input(page)).toHaveValue('가'.repeat(501));
     await expect(page.getByRole('log')).toHaveText('');
+
+    await input(page).fill('가'.repeat(500));
+    await expect(page.getByText(problem)).toHaveCount(0);
+    await expect(input(page)).toHaveAttribute('aria-invalid', 'false');
 });
 
 for (const width of [1280, 360]) {
@@ -224,4 +275,9 @@ test('LEARN-AUTHOR-25 정해 둔 요청에만 답할 때 채팅에서 알린다'
     await expect(
         page.getByText('AI 모델을 연결하지 않아 아래 요청에만 답합니다', { exact: false })
     ).toBeVisible();
+
+    await page.getByRole('button', { name: ADD }).click();
+    await expect(input(page)).toHaveValue(ADD);
+    await expect(input(page)).toBeFocused();
+    await expect(page.getByRole('log')).toHaveText('');
 });
