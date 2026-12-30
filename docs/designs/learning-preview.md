@@ -12,8 +12,7 @@ flowchart TD
   Learn["apps/learn"] --> BasicView
   Studio --> MathView["components-math/react"]
   Learn --> MathView
-  Studio --> Http["answer-http"]
-  Learn --> Http
+  Learn --> Http["answer-http"]
   BasicView --> Renderer["renderer-react"]
   MathView --> Renderer
   Renderer --> Runtime["runtime"]
@@ -35,6 +34,7 @@ flowchart TD
 
 - **Next.js 16** — 정답을 서버에만 두려면 앱마다 서버가 필요하다. 서버 컴포넌트가 학생용 수업만 브라우저에 넘기고 라우트 처리기가 채점한다. Vite로 만들면 서버와 개발용 중계를 따로 조립해야 한다. 라이선스는 MIT다.
 - **앱별 채점 주소** — 설계 기준의 두 후보 가운데 별도 `apps/api` 대신 각 앱의 라우트를 쓴다. 아직 공유할 저장소가 없어 앱이 서로 통신할 이유가 없다. 처리기는 `answer-http` 하나를 함께 쓰므로 나중에 옮겨도 규약은 같다.
+- **Studio의 채점** — 4단계에서 채점 주소를 없애고 교사의 브라우저에서 채점하도록 바꿨다. 이유는 [채팅 제작 설계](learning-authoring.md)에 있다. 아래에서 서버 채점과 `answer-http`를 설명하는 내용은 Learn에만 해당한다.
 - **`/react` 진입점** — 화면을 별도 패키지로 나누지 않고 컴포넌트 패키지의 두 번째 진입점으로 둔다. 속성 스키마를 정의와 화면이 함께 쓰며 밖으로 공개하지 않아도 된다. `react`와 `renderer-react`는 선택적 peer라 엔진만 쓰는 프로젝트에는 설치되지 않는다.
 - **SVG 그래프** — 축, 곡선, 점만 그리므로 시각화 라이브러리를 쓰지 않는다. 끌어서 조작하는 기능을 추가할 때 다시 평가한다.
 
@@ -44,7 +44,7 @@ flowchart TD
 | -------------------------------------- | --------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------- |
 | LEARN-PREVIEW-01–02, 04, 18, 21, 25–27 | 사용자 → 앱 → renderer-react      | `packages/renderer-react/src/learning-view.tsx` `LearningView`         | e2e. 실제로 빌드한 두 앱                          |
 | LEARN-PREVIEW-03, 14–15                | 앱 → renderer-react               | `LearningView`, `session.ts` `openLessonSession`                       | unit. jsdom에서 조작하고 엔진 값과 비교           |
-| LEARN-PREVIEW-05                       | 사용자 → 앱 → answer-http         | `apps/*/app/api/lessons/[lessonId]/answers/route.ts`                   | e2e                                               |
+| LEARN-PREVIEW-05                       | 사용자 → 앱 → answer-http         | `apps/learn/app/api/lessons/[lessonId]/answers/route.ts`               | e2e                                               |
 | LEARN-PREVIEW-06–09, 22                | components-basic → renderer-react | `submission.tsx` `useSubmission`, `SubmissionStatus`                   | unit. 완료 시점을 정할 수 있는 채점 함수를 넘긴다 |
 | LEARN-PREVIEW-10                       | Learn 서버 → 학생 브라우저        | `apps/learn/app/lessons/[lessonId]/page.tsx`                           | e2e. 모든 응답 본문을 검색한다                    |
 | LEARN-PREVIEW-11, 23                   | 브라우저 ↔ 서버                   | `packages/answer-http/src/handler.ts`, `client.ts`                     | unit. `Request`를 직접 넘긴다                     |
