@@ -30,7 +30,7 @@ it('LEARN-ENGINE-01 계산과 채점이 없는 컴포넌트는 해당 기능을 
             bindings: [],
         })
     );
-    expect(Object.keys(plain)).toEqual([]);
+    expect(Object.keys(plain)).toEqual(['bindings']);
 });
 
 it.each([Number.NaN, Number.POSITIVE_INFINITY])(

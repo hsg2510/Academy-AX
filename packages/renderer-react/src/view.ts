@@ -1,4 +1,12 @@
-import type { ComponentNode, Grade, JsonValue, NumberVariable, Result } from '@learning/contract';
+import type {
+    BindingNames,
+    ComponentNode,
+    Grade,
+    JsonValue,
+    NumberVariable,
+    Result,
+} from '@learning/contract';
+import { listBindings } from '@learning/contract';
 import { createElement } from 'react';
 import type { ComponentType, ReactElement } from 'react';
 import type { ZodType } from 'zod';
@@ -56,7 +64,8 @@ export interface ComponentViewSpec<Props, Binding extends string, Observation> {
     readonly version: number;
     /** 컴포넌트 정의에 넘긴 것과 같은 스키마 */
     readonly props: ZodType<Props>;
-    readonly bindings: readonly Binding[];
+    /** 컴포넌트 정의에 넘긴 것과 같은 이름 */
+    readonly bindings: BindingNames<Props, Binding>;
     /** 관찰값의 스키마. 관찰값을 계산하지 않는 컴포넌트는 `z.undefined()`를 넘긴다. */
     readonly observation: ZodType<Observation>;
     readonly View: ComponentType<ComponentViewProps<Props, Binding, Observation>>;
@@ -83,8 +92,9 @@ export function defineView<Props, Binding extends string, Observation>(
         version,
         bind: (node: ComponentNode): BoundView | undefined => {
             const props = spec.props.safeParse(node.props);
-            const connected = bindings.every((binding) => Object.hasOwn(node.bindings, binding));
-            if (!props.success || !connected) return undefined;
+            if (!props.success) return undefined;
+            const names = listBindings(bindings, props.data);
+            if (!names.every((name) => Object.hasOwn(node.bindings, name))) return undefined;
 
             return ({ observation, variable, submit }) =>
                 createElement(View, {

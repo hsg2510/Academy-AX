@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type {
+    BindingNames,
     ComponentDefinition,
     ComponentSpec,
     JsonValue,
@@ -22,24 +23,38 @@ const observation = z.json();
 export function defineComponent<Props, Binding extends string = never, Answer = never, Key = never>(
     spec: ComponentSpec<Props, Binding, Answer, Key>
 ): ComponentDefinition {
-    const { type, version, description, derive, question } = spec;
+    const { type, version, description, bindings, derive, question } = spec;
     return Object.freeze({
         type,
         version,
         description,
-        bindings: Object.freeze([...spec.bindings]),
+        ...(typeof bindings !== 'function' && { bindings: Object.freeze([...bindings]) }),
         resolve: (input: unknown): ReturnType<ComponentDefinition['resolve']> => {
             const props = parse(spec.props, input);
             if (!props.ok) return props;
             return {
                 ok: true,
                 value: {
+                    bindings: Object.freeze([...listBindings(bindings, props.value)]),
                     ...(derive && { derive: (read) => observe(() => derive(props.value, read)) }),
                     ...(question && { createGrader: graderFactory(props.value, question) }),
                 },
             };
         },
     });
+}
+
+/**
+ * 속성에 맞는 연결 자리의 이름을 구한다. 컴포넌트 정의와 화면이 같은 규칙을 쓴다.
+ *
+ * @param names 명세에 적은 이름 목록 또는 속성에서 이름을 구하는 함수
+ * @param props 스키마 검사를 통과한 속성
+ */
+export function listBindings<Props, Binding extends string>(
+    names: BindingNames<Props, Binding>,
+    props: Props
+): readonly Binding[] {
+    return typeof names === 'function' ? names(props) : names;
 }
 
 /** 플러그인의 예외와 JSON으로 나타낼 수 없는 값이 엔진 밖으로 나가지 않게 한다. */
