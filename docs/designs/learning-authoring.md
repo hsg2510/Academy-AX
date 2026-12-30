@@ -136,7 +136,7 @@ flowchart TD
 - 호환성 — `contract`에 `parse`를 추가로 공개한다. 기존 공개 계약은 그대로다. Studio의 채점 주소와 `answer-http` 참조를 없앤다. Learn은 바뀌지 않는다. LEARN-PREVIEW의 Studio 조건은 그대로 통과해야 한다.
 - 병렬 개발 — 한 사람이 순서대로 작업한다.
 - 모델 연결에서 바뀐 계약 — `QuestionSpec.example`은 필수다. 문제 컴포넌트는 저장소 안에 객관식과 테스트용 넓이 문제 둘뿐이라 함께 고친다. `ComponentDefinition.describe`와 `GenerationContext`의 `components`, `limits`는 추가다. 기존 생성기는 그대로 동작한다.
-- 다음 작업에서 바뀌는 계약 — 새 수업 만들기는 `Generation`에 종류를 추가한다.
+- 이후에 바뀐 계약 — [새 수업 만들기](learning-creation.md)가 `Generation`에 `create`를, `Authoring`에 `create`를 추가했다.
 
 ## 구현 진입 전 검증 기록
 

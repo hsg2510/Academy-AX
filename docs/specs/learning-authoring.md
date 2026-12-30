@@ -15,7 +15,8 @@ code: [packages/authoring, packages/llm-adapters, apps/studio]
 
 ## 범위 밖
 
-- 새 수업 만들기와 [문구 작성 규칙](../Learning-Platform-Codex.md#문구-작성-규칙) 검토는 4단계의 다음 작업에서 다룬다. 규칙은 모델에 전달하지만 지켰는지 검사하지 않는다.
+- 새 수업은 [새 수업 만들기](learning-creation.md)에서 다룬다.
+- [문구 작성 규칙](../Learning-Platform-Codex.md#문구-작성-규칙) 검토는 4단계의 다음 작업에서 다룬다. 규칙은 모델에 전달하지만 지켰는지 검사하지 않는다.
 - 실제 모델의 답은 매번 달라지므로 자동 테스트에 넣지 않는다. `pnpm verify:model`로 따로 확인한다.
 - Codex 연결은 이 컴퓨터에서 개발할 때만 쓴다. 여러 사람이 쓰는 서버에서는 OpenAI API 키를 쓴다.
 - 저장, 버전, 되돌리기, 배포는 5단계에서 다룬다. 새로고침하면 저장소의 수업 파일로 돌아간다.
