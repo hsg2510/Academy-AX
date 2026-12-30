@@ -109,6 +109,8 @@ flowchart TD
 
 그래프는 계산만 하므로 `question`이 없고, 객관식은 채점만 하므로 `derive`가 없다. 두 기능이 모두 필요하면 함께 적는다.
 
+그림과 아래 코드는 함수 하나를 그리는 버전 1이다. 여러 함수를 함께 그리는 버전 2는 함수 목록에 따라 연결할 자리가 달라지므로 `bindings`에 목록 대신 `(props) => 이름 목록` 함수를 적는다. [변경 설계](../designs/function-graph.md)에 형식이 있다.
+
 ```ts
 import { z } from 'zod';
 import { CONTRACT_VERSION, defineComponent } from '@learning/contract';

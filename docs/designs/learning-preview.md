@@ -42,16 +42,17 @@ flowchart TD
 
 | 인수 조건 ID                           | 호출자 → 책임 모듈                | 공개 진입점과 타입 선언 위치                                           | 검증 방법                                         |
 | -------------------------------------- | --------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------- |
-| LEARN-PREVIEW-01–02, 04, 18, 21, 25–26 | 사용자 → 앱 → renderer-react      | `packages/renderer-react/src/learning-view.tsx` `LearningView`         | e2e. 실제로 빌드한 두 앱                          |
+| LEARN-PREVIEW-01–02, 04, 18, 21, 25–27 | 사용자 → 앱 → renderer-react      | `packages/renderer-react/src/learning-view.tsx` `LearningView`         | e2e. 실제로 빌드한 두 앱                          |
 | LEARN-PREVIEW-03, 14–15                | 앱 → renderer-react               | `LearningView`, `session.ts` `openLessonSession`                       | unit. jsdom에서 조작하고 엔진 값과 비교           |
-| LEARN-PREVIEW-05                       | 사용자 → 앱 → answer-http         | `apps/*/app/api/answers/route.ts`                                      | e2e                                               |
+| LEARN-PREVIEW-05                       | 사용자 → 앱 → answer-http         | `apps/*/app/api/lessons/[lessonId]/answers/route.ts`                   | e2e                                               |
 | LEARN-PREVIEW-06–09, 22                | components-basic → renderer-react | `submission.tsx` `useSubmission`, `SubmissionStatus`                   | unit. 완료 시점을 정할 수 있는 채점 함수를 넘긴다 |
-| LEARN-PREVIEW-10                       | Learn 서버 → 학생 브라우저        | `apps/learn/app/page.tsx`                                              | e2e. 모든 응답 본문을 검색한다                    |
+| LEARN-PREVIEW-10                       | Learn 서버 → 학생 브라우저        | `apps/learn/app/lessons/[lessonId]/page.tsx`                           | e2e. 모든 응답 본문을 검색한다                    |
 | LEARN-PREVIEW-11, 23                   | 브라우저 ↔ 서버                   | `packages/answer-http/src/handler.ts`, `client.ts`                     | unit. `Request`를 직접 넘긴다                     |
 | LEARN-PREVIEW-12–13                    | 앱 조립 코드 → renderer-react     | `openLessonSession`, `registry.ts` `createViewRegistry`                | unit                                              |
 | LEARN-PREVIEW-16–17, 24                | components-math 내부              | `packages/components-math/src/react/number-text.ts`, `graph-layout.ts` | unit. 순수 함수                                   |
 | LEARN-PREVIEW-19                       | 교과 개발자 → renderer-react      | `view.ts` `defineView`                                                 | unit. 테스트 폴더의 기하 화면                     |
 | LEARN-PREVIEW-20                       | 외부 프로젝트 → 여섯 패키지       | 각 `package.json`의 `exports`                                          | unit. 임시 프로젝트에 압축 파일 설치              |
+| LEARN-PREVIEW-28                       | 사용자 → 앱 → answer-http         | `apps/*/lib/lessons.ts` `findLesson`. [변경 설계](function-graph.md)   | e2e                                               |
 
 ### defineView, createViewRegistry
 
@@ -77,8 +78,8 @@ flowchart TD
 
 함수를 그리는 모든 화면이 함께 쓰는 그래프다. `packages/components-math/src/react/function-plot.tsx`에 있으며 패키지 밖으로 공개하지 않는다. 다른 교과의 패키지가 필요로 할 때 공개 여부를 정한다.
 
-- 입력과 전제 — 그릴 함수 `evaluate`, 관찰점, 화면에 항상 포함할 y값, 함수식 `formula`를 받는다. 함수식은 필수라서 빠뜨리면 타입 검사가 실패한다. `evaluate`는 정의되지 않은 x에서 유한하지 않은 수를 반환한다.
-- 정상 결과와 값의 부재 — 두 축, 눈금, 선, 관찰점, 함수식을 그린다. 정의되지 않은 구간은 그리지 않는다. `1/x`처럼 중간에 끊어진 함수는 아직 지원하지 않는다.
+- 입력과 전제 — 선의 목록과 화면에 항상 포함할 y값을 받는다. 선마다 그릴 함수 `evaluate`, 관찰점, 함수식 `formula`가 있다. 함수식은 필수라서 빠뜨리면 타입 검사가 실패한다. `evaluate`는 정의되지 않은 x에서 유한하지 않은 수를 반환한다.
+- 정상 결과와 값의 부재 — 두 축과 눈금을 하나씩 그리고 선마다 관찰점과 함수식을 그린다. 여러 선의 함수식을 놓는 방법은 [변경 설계](function-graph.md)에 있다. 정의되지 않은 구간은 그리지 않는다. `1/x`처럼 중간에 끊어진 함수는 아직 지원하지 않는다.
 - 상태 소유자와 불변식 — 상태가 없다. 함수마다 다른 것은 `evaluate`와 `formula`뿐이므로 상속이나 함수별 분기를 두지 않는다.
 
 ### createAnswerHandler, createAnswerClient
@@ -137,7 +138,7 @@ flowchart TD
 
 | 검증 항목                  | 근거                                                                                                          |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| 인수 조건과 검증 방법      | 통과. 01–27이 공개 진입점과 테스트에 연결됐다.                                                                |
+| 인수 조건과 검증 방법      | 통과. 01–28이 공개 진입점과 테스트에 연결됐다.                                                                |
 | GoF 패턴 결정              | 통과. 채택한 패턴의 역할과 검증 시나리오를 적었다.                                                            |
 | 상태 소유권과 불변식       | 통과. 변수는 엔진, 고른 답과 판정은 문제 화면이 소유한다. 새로 시작하면 둘 다 버린다.                         |
 | 입력·결과·실패 처리        | 통과. 실패마다 결과, 남는 상태, 처리 주체를 적었다.                                                           |

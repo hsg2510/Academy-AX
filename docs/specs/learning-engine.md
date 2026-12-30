@@ -18,7 +18,7 @@ code: [packages/contract, packages/runtime, packages/components-basic, packages/
 - 자연어 해석, 편집 명령, 리비전 저장, 배포를 다루지 않는다. 저작 단계의 책임이다.
 - 제출 횟수와 힌트 공개 기록을 저장하지 않는다. 서버의 학습 기록이 소유한다.
 - 컴포넌트가 이벤트와 액션을 선언하지 않는다. 현재 수업에는 이를 사용하는 활동이 없다.
-- 숫자가 아닌 변수와 임의 수식을 다루지 않는다. 첫 함수는 지수함수 하나다.
+- 숫자가 아닌 변수와 임의 수식을 다루지 않는다. 함수의 종류와 계수는 [함수 그래프](function-graph.md)에서 다룬다.
 - 이전 형식의 수업을 변환하지 않는다. 변환할 데이터가 저장소에 없다.
 - 등록된 정답이 수학적으로 맞는지 판정하지 않는다. 교사가 검수한다.
 
@@ -149,7 +149,7 @@ code: [packages/contract, packages/runtime, packages/components-basic, packages/
 | 컴포넌트 ID `q1`을 두 번 사용            | 두 번째 위치의 `duplicateId`                                 |
 | 변수 ID `base`를 두 번 사용              | 두 번째 위치의 `duplicateId`                                 |
 | `plot`의 타입을 `math.unknown`으로       | `components[0].type`의 `unknownComponentType`                |
-| `plot`의 버전을 2로                      | `components[0].version`의 `unsupportedComponentVersion`      |
+| `plot`의 버전을 3으로                    | `components[0].version`의 `unsupportedComponentVersion`      |
 | `plot`의 함수 종류를 `log`로             | `components[0].props.family`의 `invalidProps`                |
 | `plot`의 `base` 연결을 삭제              | `components[0].bindings.base`의 `missingBinding`             |
 | `plot`에 없는 연결 `rate`를 추가         | `components[0].bindings.rate`의 `unknownBinding`             |
@@ -164,6 +164,21 @@ code: [packages/contract, packages/runtime, packages/components-basic, packages/
 | `q1`의 평가 정보를 두 번 사용            | 두 번째 위치의 `duplicateId`                                 |
 | `q1`의 정답을 없는 선택지 `left`로       | `assessment[0].key.correctOptionId`의 `invalidAssessmentKey` |
 | 초깃값에서 계산이 실패하는 컴포넌트 추가 | 추가한 위치의 `derivationFailed`                             |
+
+### LEARN-ENGINE-22 컴포넌트의 속성에 따라 연결할 자리가 달라진다
+
+- 검증: unit
+- 위험: 높음
+- 전제: 속성 `names`에 적은 이름마다 변수를 하나씩 연결하는 시험용 컴포넌트를 등록했다.
+- 조작: 수업을 검증한다.
+
+| `names`에 적은 이름과 연결한 자리     | 기대                                                         |
+| ------------------------------------- | ------------------------------------------------------------ |
+| `a`와 `b`를 적고 둘 다 연결           | 수업이 열리고 두 변수의 값을 읽는다                          |
+| `a`만 적고 `a`와 `b`를 연결           | `bindings.b`의 `unknownBinding`                              |
+| `a`와 `b`를 적고 `a`만 연결           | `bindings.b`의 `missingBinding`                              |
+| 아무것도 적지 않고 연결하지 않음      | 수업이 열린다                                                |
+| `names`를 숫자로 잘못 적고 `a`를 연결 | `invalidProps`만 알리고 연결한 자리의 이름은 검사하지 않는다 |
 
 ### LEARN-ENGINE-13 서로 다른 문제가 있으면 한 번에 모두 알린다
 
