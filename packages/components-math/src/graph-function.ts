@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import { exponential } from './function-graph.js';
 
-const bindingName = z.string().regex(/^[a-z][a-zA-Z0-9]{0,31}$/u);
+const bindingName = z
+    .string()
+    .regex(/^[a-z][a-zA-Z0-9]{0,31}$/u)
+    .describe('변수를 연결할 자리의 이름. bindings에서 같은 이름에 변수를 연결한다.');
 const coefficient = z.union([z.number(), bindingName], {
     error: '숫자이거나 변수를 연결할 자리의 이름이어야 합니다.',
 });
@@ -11,17 +14,20 @@ const positiveCoefficient = z.union([z.number().positive(), bindingName], {
 
 /** 수업에 적는 함수 하나. 계수에 숫자를 쓰면 고정한 수, 글자를 쓰면 변수를 연결할 자리의 이름이다. */
 export const functionSpec = z.discriminatedUnion('family', [
-    /** y = ax + b */
-    z.strictObject({ family: z.literal('linear'), a: coefficient, b: coefficient }),
-    /** y = ax² + bx + c */
-    z.strictObject({
-        family: z.literal('quadratic'),
-        a: coefficient,
-        b: coefficient,
-        c: coefficient,
-    }),
-    /** y = baseˣ */
-    z.strictObject({ family: z.literal('exponential'), base: positiveCoefficient }),
+    z
+        .strictObject({ family: z.literal('linear'), a: coefficient, b: coefficient })
+        .describe('y = ax + b'),
+    z
+        .strictObject({
+            family: z.literal('quadratic'),
+            a: coefficient,
+            b: coefficient,
+            c: coefficient,
+        })
+        .describe('y = ax² + bx + c'),
+    z
+        .strictObject({ family: z.literal('exponential'), base: positiveCoefficient })
+        .describe('y = baseˣ'),
 ]);
 
 export type FunctionSpec = z.infer<typeof functionSpec>;

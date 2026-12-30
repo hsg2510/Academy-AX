@@ -20,6 +20,7 @@ export const geometry: LearningPlugin = {
                 grade: (_props, answer, key) => ({
                     verdict: answer.area === key.area ? 'correct' : 'incorrect',
                 }),
+                example: { props: { label: '한 변이 2일 때 넓이는?' }, key: { area: 4 } },
             },
         }),
     ],

@@ -38,6 +38,15 @@ const PACKAGE_IMPORTS = {
     'components-basic/src': ['@learning/contract', 'zod'],
     'components-math/src': ['@learning/contract', 'zod'],
     'renderer-react/src': ['@learning/contract', '@learning/runtime', 'react', 'zod'],
+    'authoring/src': ['@learning/contract', '@learning/runtime', 'zod'],
+    'llm-adapters/src': [
+        '@learning/authoring',
+        'zod',
+        'node:child_process',
+        'node:fs/promises',
+        'node:os',
+        'node:path',
+    ],
     'answer-http/src': ['@learning/contract', '@learning/runtime', 'zod'],
     // 화면은 바로 위 폴더의 컴포넌트 정의도 참조한다. 뒤의 규칙이 앞의 규칙을 대체한다.
     'components-basic/src/react': VIEW_IMPORTS,

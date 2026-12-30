@@ -12,8 +12,11 @@ export function exponential(base: number, x: number): number {
 
 export const functionGraphProps = z.strictObject({
     family: z.literal('exponential'),
-    /** 함수값을 관찰할 x 좌표 */
-    probes: z.array(z.number().min(-10).max(10)).min(1).max(20),
+    probes: z
+        .array(z.number().min(-10).max(10))
+        .min(1)
+        .max(20)
+        .describe('함수값을 관찰할 x 좌표. 그래프와 표에 이 값만 표시한다.'),
 });
 
 export const functionGraph = defineComponent({

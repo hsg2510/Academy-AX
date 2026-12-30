@@ -1,0 +1,43 @@
+{
+    "name": "@learning/authoring",
+    "version": "0.1.0",
+    "private": true,
+    "description": "수업의 부분 수정 제안, 검사, 변경 비교",
+    "type": "module",
+    "sideEffects": false,
+    "files": [
+        "dist"
+    ],
+    "exports": {
+        ".": {
+            "@learning/source": "./src/index.ts",
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        }
+    },
+    "publishConfig": {
+        "exports": {
+            ".": {
+                "types": "./dist/index.d.ts",
+                "default": "./dist/index.js"
+            }
+        }
+    },
+    "scripts": {
+        "build": "tsc -p tsconfig.build.json",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run --root ../.. packages/authoring/"
+    },
+    "peerDependencies": {
+        "@learning/contract": "workspace:^",
+        "@learning/runtime": "workspace:^",
+        "zod": "catalog:"
+    },
+    "devDependencies": {
+        "@learning/contract": "workspace:^",
+        "@learning/runtime": "workspace:^",
+        "zod": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "4.1.12"
+    }
+}

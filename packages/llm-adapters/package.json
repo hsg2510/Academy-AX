@@ -1,0 +1,42 @@
+{
+    "name": "@learning/llm-adapters",
+    "version": "0.1.0",
+    "private": true,
+    "description": "수업 제작에 쓰는 모델 연결. OpenAI API와 Codex CLI",
+    "type": "module",
+    "sideEffects": false,
+    "files": [
+        "dist"
+    ],
+    "exports": {
+        ".": {
+            "@learning/source": "./src/index.ts",
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        }
+    },
+    "publishConfig": {
+        "exports": {
+            ".": {
+                "types": "./dist/index.d.ts",
+                "default": "./dist/index.js"
+            }
+        }
+    },
+    "scripts": {
+        "build": "tsc -p tsconfig.build.json",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run --root ../.. packages/llm-adapters/"
+    },
+    "peerDependencies": {
+        "@learning/authoring": "workspace:^",
+        "zod": "catalog:"
+    },
+    "devDependencies": {
+        "@learning/authoring": "workspace:^",
+        "zod": "catalog:",
+        "@types/node": "22.20.8",
+        "typescript": "catalog:",
+        "vitest": "4.1.12"
+    }
+}

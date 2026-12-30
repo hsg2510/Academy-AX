@@ -16,7 +16,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { exampleLesson } from './fixture.js';
 
 const ENGINE = ['contract', 'runtime', 'components-basic', 'components-math'];
-const PACKAGES = [...ENGINE, 'renderer-react', 'answer-http'];
+const PACKAGES = [...ENGINE, 'authoring', 'llm-adapters', 'renderer-react', 'answer-http'];
 const CONSUMER = `
 import { basicPlugin } from '@learning/components-basic';
 import { mathPlugin } from '@learning/components-math';

@@ -35,6 +35,12 @@ export interface Grade {
     readonly verdict: 'correct' | 'incorrect';
 }
 
+/** 문제 하나를 올바르게 적은 예시. 정답은 이 속성의 정답 검사를 통과해야 한다. */
+export interface QuestionExample<Props, Key> {
+    readonly props: Props;
+    readonly key: Key;
+}
+
 /**
  * 문제 컴포넌트가 답을 검사하고 채점하는 방법. 교과 개발자가 작성한다.
  *
@@ -49,6 +55,8 @@ export interface QuestionSpec<Props, Answer, Key> {
     readonly key: (props: Props) => ZodType<Key>;
     /** 답을 정답과 비교해 판정한다. 같은 입력에는 항상 같은 결과를 반환해야 한다. */
     readonly grade: (props: Props, answer: Answer, key: Key) => Grade;
+    /** 속성과 정답을 함께 적은 예시. 정답의 형식은 속성에 따라 달라져 규격 대신 예시로 저작 AI에 알린다. */
+    readonly example: QuestionExample<Props, Key>;
 }
 
 /**
@@ -99,6 +107,17 @@ export interface ResolvedComponent {
     readonly createGrader?: (key: unknown) => Result<Grader, readonly PropertyIssue[]>;
 }
 
+/** 컴포넌트를 수업에 적는 방법. 저작 AI에 보낼 수 있도록 JSON 값만 담는다. */
+export interface ComponentDescription extends Pick<
+    ComponentDefinition,
+    'type' | 'version' | 'description' | 'bindings'
+> {
+    /** 속성의 JSON Schema. 스키마로 나타낼 수 없는 조건은 빠지므로 검사는 `resolve`로 한다. */
+    readonly props: Readonly<Record<string, JsonValue>>;
+    /** 속성과 정답의 예시. 문제가 아닌 컴포넌트에서는 생략된다. */
+    readonly example?: QuestionExample<JsonValue, JsonValue>;
+}
+
 /**
  * 레지스트리에 등록하는 컴포넌트 정의. 컴포넌트마다 다른 속성 타입을 감춰
  * 텍스트, 그래프, 객관식을 한 목록에서 다룰 수 있게 한다.
@@ -114,4 +133,6 @@ export interface ComponentDefinition {
     readonly bindings?: readonly string[];
     /** 수업 JSON에서 읽은 속성을 검사하고, 통과하면 실행할 수 있는 컴포넌트를 반환한다. */
     resolve(props: unknown): Result<ResolvedComponent, readonly PropertyIssue[]>;
+    /** 저작 AI에 보낼 규격을 만든다. */
+    describe(): ComponentDescription;
 }

@@ -12,6 +12,7 @@ export type {
     NumberVariable,
 } from './lesson.js';
 export { observeComponent } from './observe.js';
+export { parse } from './parse.js';
 export * from './registry.js';
 export { openLearnerLesson, validateLesson } from './validation.js';
 export { normalizeVariable } from './variable.js';

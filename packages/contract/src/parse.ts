@@ -5,7 +5,10 @@ import { findUnsafeStructure } from './json-guard.js';
 
 const { localeError } = ko();
 
-/** 외부 값을 스키마로 검사하고 Zod에 의존하지 않는 결과로 바꾼다. */
+/**
+ * 외부 값을 스키마로 검사하고 Zod에 의존하지 않는 결과로 바꾼다.
+ * 순환하거나 지나치게 깊은 값은 스키마를 적용하기 전에 거부한다.
+ */
 export function parse<T>(schema: ZodType<T>, input: unknown): Result<T, readonly PropertyIssue[]> {
     const unsafe = findUnsafeStructure(input);
     if (unsafe.length > 0) return { ok: false, error: unsafe };

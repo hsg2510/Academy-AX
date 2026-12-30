@@ -38,6 +38,9 @@ importers:
       '@learning/answer-http':
         specifier: workspace:*
         version: link:packages/answer-http
+      '@learning/authoring':
+        specifier: workspace:*
+        version: link:packages/authoring
       '@learning/components-basic':
         specifier: workspace:*
         version: link:packages/components-basic
@@ -47,6 +50,9 @@ importers:
       '@learning/contract':
         specifier: workspace:*
         version: link:packages/contract
+      '@learning/llm-adapters':
+        specifier: workspace:*
+        version: link:packages/llm-adapters
       '@learning/renderer-react':
         specifier: workspace:*
         version: link:packages/renderer-react
@@ -165,9 +171,9 @@ importers:
 
   apps/studio:
     dependencies:
-      '@learning/answer-http':
+      '@learning/authoring':
         specifier: workspace:*
-        version: link:../../packages/answer-http
+        version: link:../../packages/authoring
       '@learning/components-basic':
         specifier: workspace:*
         version: link:../../packages/components-basic
@@ -177,6 +183,9 @@ importers:
       '@learning/contract':
         specifier: workspace:*
         version: link:../../packages/contract
+      '@learning/llm-adapters':
+        specifier: workspace:*
+        version: link:../../packages/llm-adapters
       '@learning/renderer-react':
         specifier: workspace:*
         version: link:../../packages/renderer-react
@@ -210,6 +219,24 @@ importers:
         version: 5.9.3
 
   packages/answer-http:
+    devDependencies:
+      '@learning/contract':
+        specifier: workspace:^
+        version: link:../contract
+      '@learning/runtime':
+        specifier: workspace:^
+        version: link:../runtime
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@types/node@22.20.8)(jsdom@31.3.0)(vite@8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16))
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+
+  packages/authoring:
     devDependencies:
       '@learning/contract':
         specifier: workspace:^
@@ -277,6 +304,24 @@ importers:
 
   packages/contract:
     devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@types/node@22.20.8)(jsdom@31.3.0)(vite@8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16))
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+
+  packages/llm-adapters:
+    devDependencies:
+      '@learning/authoring':
+        specifier: workspace:^
+        version: link:../authoring
+      '@types/node':
+        specifier: 22.20.8
+        version: 22.20.8
       typescript:
         specifier: 'catalog:'
         version: 5.9.3

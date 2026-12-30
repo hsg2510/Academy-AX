@@ -1,0 +1,146 @@
+import type { Generation, GenerationContext } from '@learning/authoring';
+import { z } from 'zod';
+
+/**
+ * 모델과 주고받는 응답 형식. 엄격한 구조화 출력에 맞춰 모든 속성을 필수로 적고 바꾸지 않는 값은 `null`로 받는다.
+ * 컴포넌트마다 다른 속성과 정답은 JSON 문자열로 받는다. 읽으면서 `Generation`으로 바꾼다.
+ */
+
+/** 문서에 적힌 키워드만 쓰도록 `const` 대신 값이 하나인 `enum`을 만든다. */
+function only<const T extends string>(value: T): z.ZodType<T, T> {
+    return z.enum([value]);
+}
+
+function orNull<T extends z.ZodType>(schema: T): z.ZodUnion<[T, z.ZodNull]> {
+    return z.union([schema, z.null()]);
+}
+
+type WithoutNull<T> = { [K in keyof T]?: Exclude<T[K], null> };
+
+/** 바꾸지 않는다는 뜻의 `null`을 뺀다. */
+function omitNull<T extends object>(value: T): WithoutNull<T> {
+    return Object.fromEntries(
+        Object.entries(value).filter(([, item]) => item !== null)
+    ) as WithoutNull<T>;
+}
+
+const jsonText = z.string().transform((text, context): unknown => {
+    try {
+        return JSON.parse(text);
+    } catch {
+        context.addIssue({ code: 'custom', message: 'JSON으로 읽을 수 없습니다.' });
+        return z.NEVER;
+    }
+});
+const props = jsonText.pipe(z.record(z.string(), z.json()));
+const key = jsonText.pipe(z.json());
+const bindings = z
+    .array(z.strictObject({ name: z.string(), variableId: z.string() }))
+    .transform((items) => Object.fromEntries(items.map((item) => [item.name, item.variableId])));
+
+const id = z.string();
+const after = orNull(id);
+const range = { initial: z.number(), min: z.number(), max: z.number(), step: z.number() };
+
+const command = z.union([
+    z.strictObject({
+        type: only('updateLesson'),
+        changes: z
+            .strictObject({ title: orNull(z.string()), objective: orNull(z.string()) })
+            .transform((changes) => omitNull(changes)),
+    }),
+    z.strictObject({
+        type: only('addVariable'),
+        variable: z.strictObject({ id, type: only('number'), ...range }),
+    }),
+    z.strictObject({
+        type: only('updateVariable'),
+        variableId: id,
+        changes: z
+            .strictObject({
+                initial: orNull(range.initial),
+                min: orNull(range.min),
+                max: orNull(range.max),
+                step: orNull(range.step),
+            })
+            .transform((changes) => omitNull(changes)),
+    }),
+    z.strictObject({ type: only('removeVariable'), variableId: id }),
+    z
+        .strictObject({
+            type: only('addComponent'),
+            after,
+            component: z.strictObject({
+                id,
+                type: z.string(),
+                version: z.number(),
+                props,
+                bindings,
+            }),
+            assessment: orNull(
+                z.strictObject({ key, hints: z.array(z.string()), explanation: z.string() })
+            ),
+        })
+        .transform(({ assessment, ...rest }) => ({ ...rest, ...(assessment && { assessment }) })),
+    z.strictObject({
+        type: only('updateComponent'),
+        componentId: id,
+        changes: z
+            .strictObject({ props: orNull(props), bindings: orNull(bindings) })
+            .transform((changes) => omitNull(changes)),
+    }),
+    z.strictObject({ type: only('moveComponent'), componentId: id, after }),
+    z.strictObject({ type: only('removeComponent'), componentId: id }),
+    z.strictObject({
+        type: only('updateAssessment'),
+        componentId: id,
+        changes: z
+            .strictObject({
+                key: orNull(key),
+                hints: orNull(z.array(z.string())),
+                explanation: orNull(z.string()),
+            })
+            .transform((changes) => omitNull(changes)),
+    }),
+]);
+
+/** 최상위에는 객체만 쓸 수 있어 응답을 `result`에 담는다. */
+const reply = z.strictObject({
+    result: z.union([
+        z.strictObject({ kind: only('edit'), commands: z.array(command) }),
+        z.strictObject({ kind: only('question'), text: z.string() }),
+    ]),
+}) satisfies z.ZodType<{ result: Generation }>;
+
+/** 모델의 추론 강도. 두 연결이 같은 값을 쓴다. */
+export const REASONING_EFFORT = 'medium';
+
+/** 응답을 기다리는 최대 시간(밀리초). 브라우저가 기다리는 60초보다 먼저 끝나야 교사가 실패한 이유를 볼 수 있다. */
+export const RESPONSE_TIMEOUT = 50_000;
+
+/** 모델에 보내는 요청과 수업. 속성의 뜻은 지시문의 ‘입력’에 있다. */
+export function writeInput({ text, ...context }: GenerationContext): string {
+    return JSON.stringify({ request: text, ...context });
+}
+
+/** 모델에 요구하는 응답의 JSON Schema */
+export function replySchema(): object {
+    const { $schema: _dialect, ...schema } = z.toJSONSchema(reply, { io: 'input' });
+    return schema;
+}
+
+/**
+ * 모델이 적은 글자를 `Generation`으로 바꾼다.
+ *
+ * @returns 형식이 다르면 받은 값 그대로. 받는 쪽이 다시 검사해 거부한다.
+ */
+export function readReply(text: string): unknown {
+    let value: unknown;
+    try {
+        value = JSON.parse(text);
+    } catch {
+        return text;
+    }
+    const parsed = reply.safeParse(value);
+    return parsed.success ? parsed.data.result : value;
+}

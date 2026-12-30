@@ -30,5 +30,15 @@ export const multipleChoice = defineComponent({
         grade: (_props, answer, key) => ({
             verdict: answer.optionId === key.correctOptionId ? 'correct' : 'incorrect',
         }),
+        example: {
+            props: {
+                question: '한 변이 2인 정사각형의 넓이는?',
+                options: [
+                    { id: 'two', text: '2' },
+                    { id: 'four', text: '4' },
+                ],
+            },
+            key: { correctOptionId: 'four' },
+        },
     },
 });
