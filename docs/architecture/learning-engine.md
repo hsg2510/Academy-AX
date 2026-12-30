@@ -105,6 +105,7 @@ flowchart TD
   Q --> A["answer<br/>답의 형식"]
   Q --> K["key<br/>정답의 형식"]
   Q --> G["grade<br/>비교 방법"]
+  Q --> E["example<br/>저작 AI에 보낼 예시"]
 ```
 
 그래프는 계산만 하므로 `question`이 없고, 객관식은 채점만 하므로 `derive`가 없다. 두 기능이 모두 필요하면 함께 적는다.
@@ -144,6 +145,17 @@ const multipleChoice = defineComponent({
         grade: (_props, answer, key) => ({
             verdict: answer.optionId === key.correctOptionId ? 'correct' : 'incorrect',
         }),
+        // 저작 AI에 정답의 형식을 알려 주는 예시다.
+        example: {
+            props: {
+                question: '한 변이 2인 정사각형의 넓이는?',
+                options: [
+                    { id: 'two', text: '2' },
+                    { id: 'four', text: '4' },
+                ],
+            },
+            key: { correctOptionId: 'four' },
+        },
     },
 });
 

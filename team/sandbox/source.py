@@ -63,7 +63,7 @@ MATERIAL = re.compile(
     r"|team/slack/apps/(?:product|ux|research|engineering)\.json"
 )
 FILE = 128 * 1024
-TOTAL = 2 * 1024 * 1024
+TOTAL = 50 * 1024 * 1024
 PRIVATE = re.compile(
     r"credential|secret|passwd|password|private|token|api[-_]?key|\.env", re.IGNORECASE
 )
