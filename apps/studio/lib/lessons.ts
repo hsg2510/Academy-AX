@@ -17,12 +17,10 @@ function load(source: unknown): AuthorLesson {
     throw new Error(`수업 파일을 실행할 수 없습니다.\n${problems.join('\n')}`);
 }
 
-/** 정답이 포함된 수업. 서버에서만 읽으며 브라우저에는 `toLearner()`의 결과를 보낸다. */
+/** 정답이 포함된 수업. 교사용 앱이므로 브라우저에도 정답까지 보낸다. */
 const lessons = new Map(
     [exponential, mixedFunctions].map((source) => [source.id, load(source)] as const)
 );
-
-export const lessonIds: readonly string[] = [...lessons.keys()];
 
 export function findLesson(id: string): AuthorLesson | undefined {
     return lessons.get(id);

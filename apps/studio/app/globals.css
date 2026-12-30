@@ -45,6 +45,209 @@ main {
 
 .studio-bar button {
     margin-left: auto;
+}
+
+/* PC에서는 채팅을 왼쪽에 고정하고 미리보기만 스크롤한다. 좁은 화면에서는 채팅을 위에 둔다. */
+.studio-chat {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-bottom: 1px solid #d5dbe6;
+    background: #f6f8fb;
+    line-height: 1.6;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 960px) {
+    .studio-layout {
+        display: grid;
+        grid-template-columns: 400px minmax(0, 1fr);
+        align-items: start;
+    }
+
+    .studio-chat {
+        position: sticky;
+        top: 57px;
+        height: calc(100dvh - 57px);
+        border-right: 1px solid #d5dbe6;
+        border-bottom: 0;
+    }
+
+    .studio-log {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+    }
+
+    /* 채팅 옆의 남은 너비를 모두 쓰되 읽기 쉬운 길이를 넘지 않는다. */
+    .studio-layout main {
+        box-sizing: border-box;
+        width: 100%;
+    }
+}
+
+.studio-log,
+.studio-log [role='log'] {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+}
+
+/* 메시지의 위치를 이 영역에서부터 잰다. */
+.studio-log {
+    position: relative;
+    padding: 20px;
+}
+
+.studio-chat :is(h2, h3, p, ul, dl, dd) {
+    margin: 0;
+    padding: 0;
+}
+
+.studio-chat ul {
+    list-style: none;
+}
+
+.studio-note,
+.studio-unchanged {
+    color: #56627a;
+    font-size: 0.9375rem;
+}
+
+.studio-message {
+    justify-self: start;
+    max-width: 90%;
+    padding: 10px 14px;
+    border: 1px solid #d5dbe6;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.studio-message[data-from='teacher'] {
+    justify-self: end;
+    border-color: #1f5fd0;
+    background: #1f5fd0;
+    color: #ffffff;
+}
+
+.studio-message[data-failed='true'] {
+    border-color: #b3261e;
+    color: #b3261e;
+}
+
+.studio-message li {
+    margin-top: 4px;
+    font-size: 0.9375rem;
+}
+
+.studio-changes {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid #aab4c5;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.studio-changes h2 {
+    font-size: 1.125rem;
+}
+
+.studio-changes h3 {
+    font-size: 1rem;
+}
+
+.studio-changes li {
+    padding: 12px 0;
+    border-top: 1px solid #d5dbe6;
+}
+
+.studio-changes dl > div {
+    display: grid;
+    grid-template-columns: 6.5em minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 4px;
+    font-size: 0.9375rem;
+}
+
+.studio-changes dt {
+    color: #56627a;
+}
+
+.studio-changes del {
+    margin-right: 10px;
+    color: #b3261e;
+}
+
+.studio-changes del + ins::before {
+    content: '→ ';
+    color: #56627a;
+}
+
+.studio-changes ins {
+    color: #14704a;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.studio-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.studio-composer {
+    display: grid;
+    gap: 8px;
+    padding: 16px 20px 20px;
+    border-top: 1px solid #d5dbe6;
+    background: #ffffff;
+}
+
+.studio-composer label {
+    font-weight: 600;
+}
+
+.studio-composer textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #aab4c5;
+    border-radius: 8px;
+    color: inherit;
+    font: inherit;
+    resize: vertical;
+}
+
+.studio-composer [role='status'] {
+    min-height: 1.6em;
+    color: #56627a;
+    font-size: 0.9375rem;
+}
+
+.studio-examples summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.studio-examples p {
+    margin: 8px 0;
+    color: #56627a;
+    font-size: 0.9375rem;
+}
+
+.studio-examples ul {
+    display: grid;
+    gap: 6px;
+}
+
+.studio-examples li button {
+    width: 100%;
+    font-weight: 400;
+    text-align: left;
+}
+
+:is(.studio-bar, .studio-chat) button {
     padding: 8px 14px;
     border: 1px solid #aab4c5;
     border-radius: 8px;
@@ -55,11 +258,33 @@ main {
     cursor: pointer;
 }
 
-.studio-bar button:hover {
+:is(.studio-bar, .studio-chat) button:hover {
     border-color: #17233a;
 }
 
-.studio-bar button:focus-visible {
+.studio-chat button[data-primary] {
+    border-color: #1f5fd0;
+    background: #1f5fd0;
+    color: #ffffff;
+}
+
+.studio-chat button[aria-disabled='true'] {
+    border-color: #d5dbe6;
+    background: #e9edf3;
+    color: #56627a;
+    cursor: not-allowed;
+}
+
+:is(.studio-bar, .studio-chat) :is(button, textarea, summary):focus-visible {
     outline: 3px solid #1f5fd0;
     outline-offset: 2px;
+}
+
+.studio-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
