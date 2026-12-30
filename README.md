@@ -41,7 +41,7 @@ pnpm --filter @learning/studio dev   # http://localhost:4310
 pnpm --filter @learning/learn dev    # http://localhost:4311
 ```
 
-두 앱은 `contents/`의 수업을 같은 화면으로 실행한다. 첫 화면은 `exponential-01`이고, 다른 수업은 `/lessons/mixed-functions-01`처럼 주소에 수업 ID를 적어 연다. 새 수업 파일은 두 앱의 `lib/lessons.ts`에 등록한다. 로그인이 없으므로 외부에 공개하지 않는다. Studio에서 적용한 내용은 아직 저장하지 않는다. 구조와 실패 처리는 [화면 설계](docs/designs/learning-preview.md)와 [채팅 제작 설계](docs/designs/learning-authoring.md)에 있다.
+두 앱은 `contents/`의 수업을 같은 화면으로 실행한다. 첫 화면은 `exponential-01`이고, 다른 수업은 `/lessons/mixed-functions-01`처럼 주소에 수업 ID를 적어 연다. 새 수업 파일은 두 앱의 `lib/lessons.ts`에 등록한다. 로그인이 없으므로 외부에 공개하지 않는다. Studio 위쪽의 ‘새 수업’(`/new`)에서는 채팅으로 수업을 새로 만든다. Studio에서 적용한 내용은 아직 저장하지 않는다. 구조와 실패 처리는 [화면 설계](docs/designs/learning-preview.md)와 [채팅 제작 설계](docs/designs/learning-authoring.md)에 있다.
 
 ### Studio에 모델 연결
 
@@ -52,7 +52,7 @@ pnpm --filter @learning/learn dev    # http://localhost:4311
 ```sh
 codex login status                              # Logged in using ChatGPT
 pnpm --filter @learning/studio dev:codex        # http://localhost:4310
-STUDIO_GENERATOR=codex pnpm verify:model        # 정해 둔 요청 7개를 실제 모델로 확인한다
+STUDIO_GENERATOR=codex pnpm verify:model        # 정해 둔 요청 12개를 실제 모델로 확인한다
 ```
 
 **OpenAI API** — `apps/studio/.env.local`에 `OPENAI_API_KEY`를 적고 `pnpm --filter @learning/studio dev`를 실행한다. 여러 사람이 쓰는 서버에서는 이 방식을 쓴다.
