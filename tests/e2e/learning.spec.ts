@@ -111,34 +111,44 @@ test('LEARN-PREVIEW-05 두 앱에서 제출한 답의 판정을 보여 준다', 
     }
 });
 
-test('LEARN-PREVIEW-10 학생 브라우저가 받은 내용에 정답이 없다', async ({ page }) => {
-    const lesson = JSON.parse(readFileSync('contents/exponential-01.json', 'utf8')) as {
-        assessment: {
-            key: { correctOptionId: string };
-            hints: string[];
-            explanation: string;
-        }[];
-    };
-    const secrets = lesson.assessment.flatMap(({ hints, explanation }) => [...hints, explanation]);
-    expect(secrets).toHaveLength(4);
-    const keys = lesson.assessment.map(({ key }) => key.correctOptionId);
-    expect(keys).toEqual(['up', 'down']);
+for (const { id, secretCount, keys } of [
+    { id: 'exponential-01', secretCount: 4, keys: ['up', 'down'] },
+    { id: 'mixed-functions-01', secretCount: 2, keys: ['linear'] },
+]) {
+    test(`LEARN-PREVIEW-10 학생 브라우저가 받은 ${id} 수업에 정답이 없다`, async ({ page }) => {
+        const lesson = JSON.parse(readFileSync(`contents/${id}.json`, 'utf8')) as {
+            title: string;
+            assessment: {
+                key: { correctOptionId: string };
+                hints: string[];
+                explanation: string;
+            }[];
+        };
+        const secrets = lesson.assessment.flatMap(({ hints, explanation }) => [
+            ...hints,
+            explanation,
+        ]);
+        expect(secrets).toHaveLength(secretCount);
+        expect(lesson.assessment.map(({ key }) => key.correctOptionId)).toEqual(keys);
 
-    const bodies: Promise<string>[] = [];
-    page.on('response', (response) => {
-        bodies.push(response.text());
+        const bodies: Promise<string>[] = [];
+        page.on('response', (response) => {
+            bodies.push(response.text());
+        });
+        await page.goto(`${LEARN}lessons/${id}`, { waitUntil: 'networkidle' });
+        const received = await Promise.all(bodies);
+        // 기록이 비어서 통과하는 일이 없도록 공개된 문장이 있는지 먼저 확인한다.
+        expect(received.some((body) => body.includes(lesson.title))).toBe(true);
+        for (const body of received) {
+            for (const secret of secrets) expect(body).not.toContain(secret);
+            for (const key of keys) {
+                expect(body).not.toMatch(
+                    new RegExp(String.raw`correctOptionId\W{1,8}${key}\b`, 'u')
+                );
+            }
+        }
     });
-    await page.goto(LEARN, { waitUntil: 'networkidle' });
-    const received = await Promise.all(bodies);
-    // 기록이 비어서 통과하는 일이 없도록 공개된 문장이 있는지 먼저 확인한다.
-    expect(received.some((body) => body.includes('x > 0에서') || body.includes('증가한다'))).toBe(
-        true
-    );
-    for (const body of received) {
-        for (const secret of secrets) expect(body).not.toContain(secret);
-        expect(body).not.toMatch(/correctOptionId\W{1,8}(?:up|down)\b/u);
-    }
-});
+}
 
 test('LEARN-PREVIEW-18 키보드만으로 조작하고 답을 제출한다', async ({ page }) => {
     await page.goto(LEARN);

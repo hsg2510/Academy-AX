@@ -1,11 +1,7 @@
 import type { ReactElement } from 'react';
-import { lesson } from '../lib/lesson';
-import { LessonScreen } from './lesson-screen';
+import { FIRST_LESSON_ID } from '../lib/lessons';
+import LearnLessonPage from './lessons/[lessonId]/page';
 
 export default function LearnPage(): ReactElement {
-    return (
-        <main>
-            <LessonScreen definition={lesson.toLearner().definition} />
-        </main>
-    );
+    return <LearnLessonPage params={Promise.resolve({ lessonId: FIRST_LESSON_ID })} />;
 }

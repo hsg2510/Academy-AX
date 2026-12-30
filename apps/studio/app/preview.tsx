@@ -7,14 +7,15 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { openSession } from '../lib/session';
 
-const submitAnswer = createAnswerClient('/api/answers');
-
 export interface PreviewProps {
     readonly definition: LearnerLessonDefinition;
 }
 
 /** 교사가 학생처럼 조작해 보는 화면. 새로 시작하면 바꾼 값과 제출한 답을 버린다. */
 export function Preview({ definition }: PreviewProps): ReactElement {
+    const [submitAnswer] = useState(() =>
+        createAnswerClient(`/api/lessons/${definition.id}/answers`)
+    );
     const [session, setSession] = useState(() => openSession(definition));
 
     const restart = (): void => {

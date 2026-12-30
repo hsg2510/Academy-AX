@@ -36,7 +36,7 @@ describe('수업 검증', () => {
         ],
         [
             '지원하지 않는 버전',
-            change(['components', 0, 'version'], 2),
+            change(['components', 0, 'version'], 3),
             'components.0.version unsupportedComponentVersion',
         ],
         [

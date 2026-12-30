@@ -3,6 +3,7 @@ import type { ComponentViewProps } from '@learning/renderer-react';
 import type { ReactElement } from 'react';
 import { z } from 'zod';
 import { exponential, functionGraph, functionGraphProps } from '../function-graph.js';
+import { formulaOf } from './formula.js';
 import { FunctionPlot } from './function-plot.js';
 import type { GraphPoint } from './graph-layout.js';
 import { numberText } from './number-text.js';
@@ -24,12 +25,13 @@ function FunctionGraphView({ observation: { points }, variable }: Props): ReactE
         <figure className="learning-graph">
             <FunctionPlot
                 label={`밑이 ${text}인 지수함수의 그래프`}
-                formula={{
-                    right: [{ text }, { text: 'x', style: 'exponent' }],
-                    spoken: `y는 ${text}의 x제곱`,
-                }}
-                points={points}
-                evaluate={(x) => exponential(base, x)}
+                lines={[
+                    {
+                        points,
+                        evaluate: (x) => exponential(base, x),
+                        formula: formulaOf({ family: 'exponential', base }),
+                    },
+                ]}
                 // 밑을 바꿔도 축이 움직이지 않도록 가장 큰 밑의 값까지 넣는다.
                 // 모든 지수함수가 지나는 (0, 1)도 항상 보여 준다.
                 reach={[1, ...points.map(({ x }) => exponential(definition.max, x))]}

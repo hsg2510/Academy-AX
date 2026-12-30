@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { exponential } from '../src/function-graph.js';
 import { FunctionPlot } from '../src/react/function-plot.js';
-import { GRAPH_SIZE, layoutGraph, placeFormula } from '../src/react/graph-layout.js';
-import type { GraphInput, GraphPoint } from '../src/react/graph-layout.js';
+import { placeFormulas } from '../src/react/formula-layout.js';
+import { layoutGraph } from '../src/react/graph-layout.js';
+import type { GraphInput, GraphLine, GraphPoint } from '../src/react/graph-layout.js';
 import { numberText, tickText } from '../src/react/number-text.js';
 
 interface Exponential {
@@ -13,11 +14,23 @@ interface Exponential {
     readonly maxBase: number;
 }
 
+/** 선이 하나인 그래프의 배치 */
+function layoutSingle(input: GraphInput) {
+    const layout = layoutGraph(input);
+    const [line] = layout.lines;
+    if (!line) throw new Error('선이 없다');
+    const formulaAt = (width: number) => {
+        const [place] = placeFormulas(layout, [{ width, fontSize: 20 }]);
+        if (!place) throw new Error('함수식이 없다');
+        return place.position;
+    };
+    return { ...layout, ...line, formulaAt };
+}
+
 /** 지수함수 화면이 넘기는 것과 같은 입력 */
 function exponentialGraph({ points, base, maxBase }: Exponential) {
-    return layoutGraph({
-        points,
-        evaluate: (x) => exponential(base, x),
+    return layoutSingle({
+        lines: [{ points, evaluate: (x) => exponential(base, x) }],
         reach: [1, ...points.map(({ x }) => exponential(maxBase, x))],
     });
 }
@@ -82,10 +95,10 @@ it.each([
     expect(peak.top).toBeGreaterThanOrEqual(frame.top - 0.001);
     expect(peak.top).toBeLessThanOrEqual(Math.min(...visible) + 0.001);
 
-    const label = placeFormula(layout, width);
+    const label = layout.formulaAt(width);
     expect(label.top).toBeLessThan(peak.top);
     expect(label.left - width / 2).toBeGreaterThanOrEqual(0);
-    expect(label.left + width / 2).toBeLessThanOrEqual(GRAPH_SIZE.width);
+    expect(label.left + width / 2).toBeLessThanOrEqual(layout.size.width);
     const overAxis = Math.abs(label.left - origin.left) < width / 2;
     expect(overAxis).toBe(false);
 });
@@ -115,7 +128,7 @@ it('LEARN-PREVIEW-17 관찰점이 하나이고 x가 0이어도 축을 만든다'
 });
 
 /** 이름, 함수, 관찰할 x, 가장 높은 곳의 x */
-const FUNCTIONS: readonly [string, GraphInput['evaluate'], number[], number][] = [
+const FUNCTIONS: readonly [string, GraphLine['evaluate'], number[], number][] = [
     ['2x + 1', (x) => 2 * x + 1, [-1, 2], 2.3],
     ['-x + 1', (x) => -x + 1, [-1, 2], -1.3],
     ['-2', () => -2, [1], 2],
@@ -124,14 +137,14 @@ const FUNCTIONS: readonly [string, GraphInput['evaluate'], number[], number][] =
     ['log₂x', (x) => Math.log2(x), [0.5, 4], 2 ** 2.3],
 ];
 
-function observe(evaluate: GraphInput['evaluate'], xs: readonly number[]): GraphInput {
-    return { points: xs.map((x) => ({ x, y: evaluate(x) })), evaluate, reach: [] };
+function observe(evaluate: GraphLine['evaluate'], xs: readonly number[]): GraphInput {
+    return { lines: [{ points: xs.map((x) => ({ x, y: evaluate(x) })), evaluate }], reach: [] };
 }
 
 it.each(FUNCTIONS)(
     'LEARN-PREVIEW-27 y = %s의 관찰점과 축이 그림 안에 있고 꼭대기를 찾는다',
     (_, evaluate, xs, peakX) => {
-        const { dots, frame, origin, peak, xTicks, yTicks } = layoutGraph(observe(evaluate, xs));
+        const { dots, frame, origin, peak, xTicks, yTicks } = layoutSingle(observe(evaluate, xs));
         for (const { left, top } of [...dots, origin, peak]) {
             expect(left).toBeGreaterThanOrEqual(frame.left);
             expect(left).toBeLessThanOrEqual(frame.right);
@@ -153,12 +166,12 @@ it.each<(typeof FUNCTIONS)[number]>([
     'LEARN-PREVIEW-27 y = %s의 함수식은 꼭대기 위에 있고 축 이름과 겹치지 않는다',
     (_, evaluate, xs) => {
         const width = 90;
-        const layout = layoutGraph(observe(evaluate, xs));
+        const layout = layoutSingle(observe(evaluate, xs));
         const { frame, origin, peak } = layout;
-        const { left, top } = placeFormula(layout, width);
+        const { left, top } = layout.formulaAt(width);
         expect(top).toBeLessThan(peak.top);
         expect(left - width / 2).toBeGreaterThanOrEqual(0);
-        expect(left + width / 2).toBeLessThanOrEqual(GRAPH_SIZE.width);
+        expect(left + width / 2).toBeLessThanOrEqual(layout.size.width);
         expect(Math.abs(left - origin.left)).toBeGreaterThan(width / 2);
         // 가로축 이름은 축의 오른쪽 끝 바깥에 있다.
         const sameHeight = top > origin.top - 15 && top < origin.top + 26;
@@ -171,9 +184,12 @@ it.each(FUNCTIONS)(
     (text, evaluate, xs) => {
         const html = renderToStaticMarkup(
             createElement(FunctionPlot, {
-                ...observe(evaluate, xs),
                 label: '시험용 그래프',
-                formula: { right: [{ text }], spoken: `y는 ${text}` },
+                lines: observe(evaluate, xs).lines.map((line) => ({
+                    ...line,
+                    formula: { right: [{ text }], spoken: `y는 ${text}` },
+                })),
+                reach: [],
             })
         );
         expect(html).toMatch(/class="learning-axis".*>x<\/text>.*>y<\/text>/u);

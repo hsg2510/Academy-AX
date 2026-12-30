@@ -41,7 +41,7 @@ pnpm --filter @learning/studio dev   # http://localhost:4310
 pnpm --filter @learning/learn dev    # http://localhost:4311
 ```
 
-두 앱은 `contents/exponential-01.json`을 같은 화면으로 실행한다. 로그인이 없으므로 외부에 공개하지 않는다. 구조와 실패 처리는 [화면 설계](docs/designs/learning-preview.md)에 있다.
+두 앱은 `contents/`의 수업을 같은 화면으로 실행한다. 첫 화면은 `exponential-01`이고, 다른 수업은 `/lessons/mixed-functions-01`처럼 주소에 수업 ID를 적어 연다. 새 수업 파일은 두 앱의 `lib/lessons.ts`에 등록한다. 로그인이 없으므로 외부에 공개하지 않는다. 구조와 실패 처리는 [화면 설계](docs/designs/learning-preview.md)에 있다.
 
 ## 학습 패키지
 
@@ -52,7 +52,7 @@ pnpm --filter @learning/learn dev    # http://localhost:4311
 | `@learning/contract`         | 수업 형식, 플러그인 계약, 수업 검증              |
 | `@learning/runtime`          | 수업 실행과 채점                                 |
 | `@learning/components-basic` | 텍스트, 슬라이더, 객관식. `/react`에 화면이 있다 |
-| `@learning/components-math`  | 지수함수 그래프. `/react`에 화면이 있다          |
+| `@learning/components-math`  | 함수 그래프. `/react`에 화면이 있다              |
 | `@learning/renderer-react`   | 화면 등록, 수업 표시, 답 제출 절차               |
 | `@learning/answer-http`      | 답을 HTTP로 제출하고 서버에서 채점하는 규약      |
 

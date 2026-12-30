@@ -1,81 +1,92 @@
 import { useId } from 'react';
 import type { ReactElement } from 'react';
-import { GRAPH_SIZE, layoutGraph, placeFormula } from './graph-layout.js';
-import type { GraphInput, GraphLayout } from './graph-layout.js';
+import { formulaWidth, placeFormulas } from './formula-layout.js';
+import { PlacedFormula } from './formula-view.js';
+import type { GraphFormula } from './formula.js';
+import { layoutGraph } from './graph-layout.js';
+import type {
+    GraphFrame,
+    GraphInput,
+    GraphLayout,
+    GraphLine,
+    GraphPosition,
+    LineLayout,
+} from './graph-layout.js';
 import { tickText } from './number-text.js';
 
-export interface FormulaPart {
-    readonly text: string;
-    /** 생략하면 숫자나 기호로 보고 바로 세워 쓴다. */
-    readonly style?: 'variable' | 'exponent';
-}
-
-export interface GraphFormula {
-    /** ‘y = ’ 뒤에 올 내용 */
-    readonly right: readonly FormulaPart[];
-    /** 화면 낭독기가 읽을 문장 */
-    readonly spoken: string;
+/** 한 좌표평면에 그릴 선 하나. 함수식을 빠뜨릴 수 없다. */
+export interface PlotLine extends GraphLine {
+    readonly formula: GraphFormula;
+    /** 선의 색을 고르는 번호. 1부터 4까지다. 생략하면 기본색으로 그린다. */
+    readonly series?: number;
 }
 
 interface FunctionPlotProps extends GraphInput {
     /** 그래프의 이름 */
     readonly label: string;
-    readonly formula: GraphFormula;
+    readonly lines: readonly PlotLine[];
 }
 
-/** 글자 크기 20에서 함수식이 차지하는 너비 */
-const FORMULA_WIDTH = { left: 34, letter: 12 } as const;
-const EXPONENT_RISE = 7;
+/** 선이 둘 이상이면 함수식이 서로를 밀어내지 않도록 작게 쓴다. */
+const FONT_SIZE = { single: 20, several: 17 } as const;
 
-/** 함수를 그리는 모든 화면이 쓰는 그래프. 두 축과 함수식이 항상 있다. */
-export function FunctionPlot({ label, formula, ...input }: FunctionPlotProps): ReactElement {
+/** 함수를 그리는 모든 화면이 쓰는 그래프. 두 축이 항상 있고 선마다 함수식이 있다. */
+export function FunctionPlot({ label, lines, reach }: FunctionPlotProps): ReactElement {
     const spokenId = useId();
-    const layout = layoutGraph(input);
+    const layout = layoutGraph({ lines, reach });
+    const { width, height } = layout.size;
     return (
         <svg
-            viewBox={`0 0 ${String(GRAPH_SIZE.width)} ${String(GRAPH_SIZE.height)}`}
+            viewBox={`0 0 ${String(width)} ${String(height)}`}
             role="img"
             aria-label={label}
             aria-describedby={spokenId}
         >
-            <desc id={spokenId}>{formula.spoken}</desc>
+            <desc id={spokenId}>{lines.map(({ formula }) => formula.spoken).join(', ')}</desc>
             <Grid layout={layout} />
             <Axes layout={layout} />
-            <Curve layout={layout} />
-            <Formula parts={formula.right} layout={layout} />
+            {layout.lines.map((line, index) => (
+                <g key={index} data-series={lines[index]?.series}>
+                    <Curve line={line} frame={layout.frame} />
+                </g>
+            ))}
+            {/* 다른 선에 가려지지 않도록 함수식을 모두 마지막에 그린다. */}
+            <Formulas lines={lines} layout={layout} />
         </svg>
     );
 }
 
-interface FormulaProps {
-    readonly parts: readonly FormulaPart[];
+interface FormulasProps {
+    readonly lines: readonly PlotLine[];
     readonly layout: GraphLayout;
 }
 
 /** 선과 함께 움직이는 함수식 */
-function Formula({ parts, layout }: FormulaProps): ReactElement {
-    const letters = parts.reduce((total, { text }) => total + text.length, 0);
-    const { left, top } = placeFormula(layout, FORMULA_WIDTH.left + FORMULA_WIDTH.letter * letters);
+function Formulas({ lines, layout }: FormulasProps): ReactElement {
+    const fontSize = lines.length > 1 ? FONT_SIZE.several : FONT_SIZE.single;
+    const sizes = lines.map(({ formula }) => ({
+        width: formulaWidth(formula, fontSize),
+        fontSize,
+    }));
+    const places = placeFormulas(layout, sizes);
     return (
-        <text className="learning-formula" x={left} y={top} textAnchor="middle">
-            <tspan className="learning-variable">y</tspan>
-            {' = '}
-            {parts.map((part, index) => (
-                <tspan
-                    key={index}
-                    className={part.style && `learning-${part.style}`}
-                    dy={rise(parts[index - 1]) - rise(part)}
-                >
-                    {part.text}
-                </tspan>
-            ))}
-        </text>
+        <>
+            {places.map((place, index) => {
+                const line = lines[index];
+                return (
+                    line && (
+                        <g key={index} data-series={line.series}>
+                            <PlacedFormula
+                                formula={line.formula}
+                                place={place}
+                                fontSize={fontSize}
+                            />
+                        </g>
+                    )
+                );
+            })}
+        </>
     );
-}
-
-/** 지수는 위로 올려 쓴다. 다음 글자는 원래 높이로 돌아온다. */
-function rise(part: FormulaPart | undefined): number {
-    return part?.style === 'exponent' ? EXPONENT_RISE : 0;
 }
 
 function Grid({ layout }: { readonly layout: GraphLayout }): ReactElement {
@@ -122,7 +133,12 @@ function Axes({ layout: { frame, origin } }: { readonly layout: GraphLayout }): 
     );
 }
 
-function Curve({ layout: { frame, curve, dots } }: { readonly layout: GraphLayout }): ReactElement {
+interface CurveProps {
+    readonly line: LineLayout;
+    readonly frame: GraphFrame;
+}
+
+function Curve({ line: { curve, dots }, frame }: CurveProps): ReactElement {
     const { left, top } = frame;
     const width = frame.right - left;
     const height = frame.bottom - top;
@@ -148,6 +164,6 @@ function Curve({ layout: { frame, curve, dots } }: { readonly layout: GraphLayou
     );
 }
 
-function coordinates({ left, top }: GraphLayout['curve'][number]): string {
+function coordinates({ left, top }: GraphPosition): string {
     return `${left.toFixed(2)},${top.toFixed(2)}`;
 }

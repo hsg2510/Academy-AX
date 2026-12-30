@@ -16,66 +16,112 @@ export interface GraphTick {
     readonly at: number;
 }
 
-export interface GraphLayout {
-    readonly frame: typeof FRAME;
-    /** 두 축이 만나는 원점 */
-    readonly origin: GraphPosition;
-    readonly xTicks: readonly GraphTick[];
-    readonly yTicks: readonly GraphTick[];
+/** 축 안쪽의 영역 */
+export interface GraphFrame {
+    readonly left: number;
+    readonly right: number;
+    readonly top: number;
+    readonly bottom: number;
+}
+
+/** 선 하나와 그 위의 관찰점 */
+export interface LineLayout {
     readonly curve: readonly GraphPosition[];
     readonly dots: readonly GraphPosition[];
     /** 그림에 보이는 선에서 가장 높은 곳. 높이가 같으면 오른쪽을 고른다. */
     readonly peak: GraphPosition;
 }
 
-export interface GraphInput {
+export interface GraphLayout {
+    readonly size: { readonly width: number; readonly height: number };
+    readonly frame: GraphFrame;
+    /** 두 축이 만나는 원점 */
+    readonly origin: GraphPosition;
+    readonly xTicks: readonly GraphTick[];
+    readonly yTicks: readonly GraphTick[];
+    /** 받은 선과 순서가 같다. */
+    readonly lines: readonly LineLayout[];
+}
+
+export interface GraphLine {
     readonly points: readonly GraphPoint[];
     /** 그릴 함수. 정의되지 않은 x에서는 유한하지 않은 수를 반환한다. */
     readonly evaluate: (x: number) => number;
+}
+
+export interface GraphInput {
+    /** 한 좌표평면에 함께 그릴 선 */
+    readonly lines: readonly GraphLine[];
     /** 관찰점 외에 세로축이 항상 포함할 y. 변수를 바꿔도 축이 움직이지 않게 할 때 쓴다. */
     readonly reach: readonly number[];
 }
 
-export const GRAPH_SIZE = { width: 400, height: 308 } as const;
+const SIZE = { width: 400, height: 308 } as const;
 /** 축 안쪽의 영역. 왼쪽과 아래쪽에는 눈금 글자, 오른쪽과 위쪽에는 축 이름을 놓을 자리를 남긴다. */
 const FRAME = { left: 44, right: 368, top: 42, bottom: 278 } as const;
+/** 선이 둘 이상이면 위쪽에 함수식을 한 줄 더 놓을 자리를 둔다. */
+const EXTRA_ROW = 24;
 /** 세로축의 범위에서 관찰점 바깥에 두는 여백의 비율 */
 const MARGIN = 0.1;
 const CURVE_SEGMENTS = 120;
 /** 이웃한 두 점의 간격을 2의 40제곱으로 나눌 때까지 좁힌다. */
 const CROSSING_STEPS = 40;
 const TICK_COUNT = 6;
-/** 함수식과 곡선 사이의 간격 */
-const LABEL_GAP = 15;
-/** 세로축의 화살표와 축 이름이 차지하는 너비 */
-const Y_NAME = { before: 10, after: 28 } as const;
-/** 함수식의 기준선이 가로축에서 이 거리 안에 있으면 축 이름과 겹친다. */
-const X_NAME = { above: 15, below: 26 } as const;
 
-/** 함수와 관찰점을 그림 안의 위치로 바꾼다. */
-export function layoutGraph({ points, evaluate, reach }: GraphInput): GraphLayout {
+/** 여러 함수와 관찰점을 한 그림 안의 위치로 바꾼다. */
+export function layoutGraph({ lines, reach }: GraphInput): GraphLayout {
+    const extra = lines.length > 1 ? EXTRA_ROW : 0;
+    const frame = { ...FRAME, top: FRAME.top + extra, bottom: FRAME.bottom + extra };
+    const points = lines.flatMap((line) => line.points);
     const xs = points.map(({ x }) => x);
-    const xMin = Math.min(0, ...xs) - 1;
-    const xMax = Math.max(0, ...xs) + 1;
-    const { yMin, yMax } = yRange([...points.map(({ y }) => y), ...reach]);
-
-    const toLeft = (x: number): number =>
-        FRAME.left + ((x - xMin) / (xMax - xMin)) * (FRAME.right - FRAME.left);
-    const toTop = (y: number): number =>
-        FRAME.bottom - ((y - yMin) / (yMax - yMin)) * (FRAME.bottom - FRAME.top);
-    const place = ({ x, y }: GraphPoint): GraphPosition => ({ left: toLeft(x), top: toTop(y) });
-    const curve = curveXs(xMin, xMax, xs)
-        .map((x) => ({ x, y: evaluate(x) }))
-        .filter(({ y }) => Number.isFinite(y));
+    const range = {
+        xMin: Math.min(0, ...xs) - 1,
+        xMax: Math.max(0, ...xs) + 1,
+        ...yRange([...points.map(({ y }) => y), ...reach]),
+    };
+    const place = createScale(frame, range);
+    const curve = curveXs(range.xMin, range.xMax, xs);
 
     return {
-        frame: FRAME,
+        size: { width: SIZE.width, height: SIZE.height + extra },
+        frame,
         origin: place({ x: 0, y: 0 }),
-        xTicks: ticks(xMin, xMax, 1).map((value) => ({ value, at: toLeft(value) })),
-        yTicks: ticks(yMin, yMax, 0).map((value) => ({ value, at: toTop(value) })),
+        xTicks: ticks(range.xMin, range.xMax, 1).map((value) => ({
+            value,
+            at: place({ x: value, y: 0 }).left,
+        })),
+        yTicks: ticks(range.yMin, range.yMax, 0).map((value) => ({
+            value,
+            at: place({ x: 0, y: value }).top,
+        })),
+        lines: lines.map((line) => layoutLine(line, curve, { range, place })),
+    };
+}
+
+interface GraphRange extends VerticalRange {
+    readonly xMin: number;
+    readonly xMax: number;
+}
+
+type Place = (point: GraphPoint) => GraphPosition;
+
+function createScale(frame: GraphFrame, { xMin, xMax, yMin, yMax }: GraphRange): Place {
+    return ({ x, y }) => ({
+        left: frame.left + ((x - xMin) / (xMax - xMin)) * (frame.right - frame.left),
+        top: frame.bottom - ((y - yMin) / (yMax - yMin)) * (frame.bottom - frame.top),
+    });
+}
+
+function layoutLine(
+    { points, evaluate }: GraphLine,
+    xs: readonly number[],
+    { range, place }: { readonly range: VerticalRange; readonly place: Place }
+): LineLayout {
+    const curve = xs.map((x) => ({ x, y: evaluate(x) })).filter(({ y }) => Number.isFinite(y));
+    return {
         curve: curve.map((point) => place(point)),
         dots: points.map((point) => place(point)),
-        peak: place(highestPoint(curve, evaluate, { yMin, yMax })),
+        peak: place(highestPoint(curve, evaluate, range)),
     };
 }
 
@@ -95,7 +141,7 @@ function yRange(values: readonly number[]): VerticalRange {
 /** 선이 그림 위로 나가면 나가는 곳, 아니면 보이는 점 가운데 가장 높은 곳이다. */
 function highestPoint(
     curve: readonly GraphPoint[],
-    evaluate: GraphInput['evaluate'],
+    evaluate: GraphLine['evaluate'],
     { yMin, yMax }: VerticalRange
 ): GraphPoint {
     const visible = curve.flatMap((point, index) => {
@@ -111,7 +157,7 @@ function highestPoint(
 
 /** 두 x 사이에서 함수가 y와 만나는 곳을 이분법으로 찾는다. */
 function crossing(
-    evaluate: GraphInput['evaluate'],
+    evaluate: GraphLine['evaluate'],
     y: number,
     [from, to]: readonly [number, number]
 ): number {
@@ -123,19 +169,6 @@ function crossing(
         else far = middle;
     }
     return far;
-}
-
-/** 함수식의 아래쪽 가운데 위치. 선 꼭대기 위에 두되 그림 밖이나 축 이름과 겹치는 곳은 피한다. */
-export function placeFormula({ frame, peak, origin }: GraphLayout, width: number): GraphPosition {
-    const half = width / 2;
-    const top = peak.top - LABEL_GAP;
-    if (peak.left < origin.left) {
-        const limit = origin.left - Y_NAME.before - half;
-        return { left: Math.max(half, Math.min(peak.left, limit)), top };
-    }
-    const besideName = top > origin.top - X_NAME.above && top < origin.top + X_NAME.below;
-    const limit = (besideName ? frame.right : GRAPH_SIZE.width) - half;
-    return { left: Math.min(limit, Math.max(peak.left, origin.left + Y_NAME.after + half)), top };
 }
 
 /** 곡선이 관찰점을 정확히 지나도록 같은 간격의 x에 관찰할 x를 끼워 넣는다. */
