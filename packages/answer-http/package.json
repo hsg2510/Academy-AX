@@ -1,0 +1,43 @@
+{
+    "name": "@learning/answer-http",
+    "version": "0.1.0",
+    "private": true,
+    "description": "답을 HTTP로 제출하고 서버에서 채점하는 규약",
+    "type": "module",
+    "sideEffects": false,
+    "files": [
+        "dist"
+    ],
+    "exports": {
+        ".": {
+            "@learning/source": "./src/index.ts",
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        }
+    },
+    "publishConfig": {
+        "exports": {
+            ".": {
+                "types": "./dist/index.d.ts",
+                "default": "./dist/index.js"
+            }
+        }
+    },
+    "scripts": {
+        "build": "tsc -p tsconfig.build.json",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run --root ../.. packages/answer-http/"
+    },
+    "peerDependencies": {
+        "@learning/contract": "workspace:^",
+        "@learning/runtime": "workspace:^",
+        "zod": "catalog:"
+    },
+    "devDependencies": {
+        "@learning/contract": "workspace:^",
+        "@learning/runtime": "workspace:^",
+        "zod": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "4.1.12"
+    }
+}

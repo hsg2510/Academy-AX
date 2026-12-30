@@ -1,5 +1,5 @@
 export type * from './component.js';
-export { defineComponent } from './define.js';
+export { defineComponent, listBindings } from './define.js';
 export { AuthorLesson, LearnerLesson } from './lesson.js';
 export type {
     AssessmentItem,

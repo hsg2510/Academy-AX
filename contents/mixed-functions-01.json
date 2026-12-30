@@ -1,0 +1,89 @@
+{
+    "schemaVersion": 2,
+    "id": "mixed-functions-01",
+    "title": "함수마다 커지는 방식은 어떻게 다를까?",
+    "objective": "x가 커질 때 일차·이차·지수함수의 값이 변하는 방식을 비교한다.",
+    "variables": [
+        { "id": "line-slope", "type": "number", "initial": 1, "min": 1, "max": 3, "step": 0.5 },
+        {
+            "id": "square-factor",
+            "type": "number",
+            "initial": 1,
+            "min": 0.5,
+            "max": 2,
+            "step": 0.5
+        },
+        { "id": "growth-base", "type": "number", "initial": 2, "min": 1.5, "max": 2.5, "step": 0.1 }
+    ],
+    "components": [
+        {
+            "id": "intro",
+            "type": "basic.text",
+            "version": 1,
+            "props": {
+                "text": "아래 슬라이더로 세 함수를 바꿔 보세요. x가 1씩 커질 때 함수값은 각각 얼마나 커지나요?"
+            },
+            "bindings": {}
+        },
+        {
+            "id": "plot",
+            "type": "math.functionGraph",
+            "version": 2,
+            "props": {
+                "functions": [
+                    { "family": "linear", "a": "slope", "b": 1 },
+                    { "family": "quadratic", "a": "factor", "b": 0, "c": 0 },
+                    { "family": "exponential", "base": "base" }
+                ],
+                "probes": [1, 2, 3]
+            },
+            "bindings": { "slope": "line-slope", "factor": "square-factor", "base": "growth-base" }
+        },
+        {
+            "id": "slope-control",
+            "type": "basic.slider",
+            "version": 1,
+            "props": { "label": "일차함수의 기울기" },
+            "bindings": { "value": "line-slope" }
+        },
+        {
+            "id": "factor-control",
+            "type": "basic.slider",
+            "version": 1,
+            "props": { "label": "이차함수에서 x² 앞의 수" },
+            "bindings": { "value": "square-factor" }
+        },
+        {
+            "id": "base-control",
+            "type": "basic.slider",
+            "version": 1,
+            "props": { "label": "지수함수의 밑" },
+            "bindings": { "value": "growth-base" }
+        },
+        {
+            "id": "q1",
+            "type": "basic.multipleChoice",
+            "version": 1,
+            "props": {
+                "question": "x가 1씩 커질 때 함수값이 항상 같은 크기만큼 변하는 함수는?",
+                "options": [
+                    { "id": "linear", "text": "일차함수" },
+                    { "id": "quadratic", "text": "이차함수" },
+                    { "id": "exponential", "text": "지수함수" }
+                ]
+            },
+            "bindings": {}
+        }
+    ],
+    "assessment": [
+        {
+            "componentId": "q1",
+            "key": { "correctOptionId": "linear" },
+            "hints": [
+                "관찰값 표에서 x가 1에서 2로, 2에서 3으로 갈 때 값이 얼마씩 커지는지 함수마다 비교해 보세요."
+            ],
+            "explanation": "일차함수의 값은 x가 1 커질 때마다 기울기만큼 변합니다. 이차함수와 지수함수는 x에 따라 변하는 크기가 달라집니다."
+        }
+    ],
+    "tutorPolicy": { "strategy": "socratic", "allowDirectAnswer": false }
+}

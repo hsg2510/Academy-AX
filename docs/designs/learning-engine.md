@@ -15,29 +15,30 @@ flowchart LR
   Contract --> Zod["zod (peer)"]
 ```
 
-| 패키지             | 소유하는 책임                                           | 소유하지 않는 책임               |
-| ------------------ | ------------------------------------------------------- | -------------------------------- |
-| `contract`         | 수업 형식, 플러그인 계약과 등록, 수업 검증, 학생용 변환 | 실행 중 상태, 구체적인 문제 유형 |
-| `runtime`          | 변수 상태와 전이, 관찰값 갱신, 알림, 채점 진입점        | 제출 기록, 저장, 모델 호출       |
-| `components-basic` | 텍스트, 슬라이더, 객관식의 속성과 채점 규칙             | 변수의 범위 검사                 |
-| `components-math`  | 지수함수 그래프의 속성과 관찰값 계산                    | 그래프 그리기                    |
+| 패키지             | 소유하는 책임                                           | 소유하지 않는 책임                                             |
+| ------------------ | ------------------------------------------------------- | -------------------------------------------------------------- |
+| `contract`         | 수업 형식, 플러그인 계약과 등록, 수업 검증, 학생용 변환 | 실행 중 상태, 구체적인 문제 유형                               |
+| `runtime`          | 변수 상태와 전이, 관찰값 갱신, 알림, 채점 진입점        | 제출 기록, 저장, 모델 호출                                     |
+| `components-basic` | 텍스트, 슬라이더, 객관식의 속성과 채점 규칙             | 변수의 범위 검사                                               |
+| `components-math`  | 지수함수 그래프의 속성과 관찰값 계산                    | 그래프 그리기. [`/react` 진입점](learning-preview.md)이 맡는다 |
 
 두 컴포넌트 패키지는 `runtime`을 참조하지 않는다. 테스트에서 함께 조립할 때도 저장소 루트의 `tests/`를 사용한다.
 
 ## 인수 조건과 호출 계약
 
-| 인수 조건 ID       | 호출자 → 책임 모듈        | 공개 진입점과 타입 선언 위치                                                    | 검증 방법                            |
-| ------------------ | ------------------------- | ------------------------------------------------------------------------------- | ------------------------------------ |
-| LEARN-ENGINE-01–02 | 앱 → runtime              | `packages/runtime/src/runtime.ts` `createRuntime`, `types.ts` `LearningRuntime` | unit. 예시 수업의 변수와 관찰값      |
-| LEARN-ENGINE-03    | runtime → contract        | `packages/contract/src/variable.ts` `normalizeVariable`                         | unit. 결정표와 1.2–5의 39개 격자값   |
-| LEARN-ENGINE-04–11 | 앱 → runtime              | `LearningRuntime.dispatch`, `subscribe`, `dispose`                              | unit. 거부 전후의 snapshot 참조 비교 |
-| LEARN-ENGINE-12–13 | 앱·저작 → contract        | `packages/contract/src/validation.ts` `validateLesson`                          | unit. 결정표를 `it.each`로 실행      |
-| LEARN-ENGINE-14–15 | 서버 → contract → 학생 앱 | `AuthorLesson.toLearner`, `openLearnerLesson`                                   | unit. JSON 왕복과 문자열 검색        |
-| LEARN-ENGINE-16    | 서버 → runtime            | `packages/runtime/src/grading.ts` `gradeAnswer`                                 | unit. 결정표                         |
-| LEARN-ENGINE-17    | 앱 조립 코드 → contract   | `packages/contract/src/registry.ts` `createRegistry`                            | unit. 결정표                         |
-| LEARN-ENGINE-18–19 | 앱·교과 개발자 → contract | `packages/contract/src/define.ts` `defineComponent`                             | unit. 테스트 폴더의 기하 플러그인    |
-| LEARN-ENGINE-20    | 외부 프로젝트 → 네 패키지 | 각 `package.json`의 `exports`                                                   | unit. 임시 프로젝트에 압축 파일 설치 |
-| LEARN-ENGINE-21    | runtime → components-math | `packages/components-math/src/function-graph.ts` `functionGraph`                | unit. 0.5, 0, -2                     |
+| 인수 조건 ID       | 호출자 → 책임 모듈        | 공개 진입점과 타입 선언 위치                                                        | 검증 방법                                              |
+| ------------------ | ------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| LEARN-ENGINE-01–02 | 앱 → runtime              | `packages/runtime/src/runtime.ts` `createRuntime`, `types.ts` `LearningRuntime`     | unit. 예시 수업의 변수와 관찰값                        |
+| LEARN-ENGINE-03    | runtime → contract        | `packages/contract/src/variable.ts` `normalizeVariable`                             | unit. 결정표와 1.2–5의 39개 격자값                     |
+| LEARN-ENGINE-04–11 | 앱 → runtime              | `LearningRuntime.dispatch`, `subscribe`, `dispose`                                  | unit. 거부 전후의 snapshot 참조 비교                   |
+| LEARN-ENGINE-12–13 | 앱·저작 → contract        | `packages/contract/src/validation.ts` `validateLesson`                              | unit. 결정표를 `it.each`로 실행                        |
+| LEARN-ENGINE-14–15 | 서버 → contract → 학생 앱 | `AuthorLesson.toLearner`, `openLearnerLesson`                                       | unit. JSON 왕복과 문자열 검색                          |
+| LEARN-ENGINE-16    | 서버 → runtime            | `packages/runtime/src/grading.ts` `gradeAnswer`                                     | unit. 결정표                                           |
+| LEARN-ENGINE-17    | 앱 조립 코드 → contract   | `packages/contract/src/registry.ts` `createRegistry`                                | unit. 결정표                                           |
+| LEARN-ENGINE-18–19 | 앱·교과 개발자 → contract | `packages/contract/src/define.ts` `defineComponent`                                 | unit. 테스트 폴더의 기하 플러그인                      |
+| LEARN-ENGINE-20    | 외부 프로젝트 → 네 패키지 | 각 `package.json`의 `exports`                                                       | unit. 임시 프로젝트에 압축 파일 설치                   |
+| LEARN-ENGINE-21    | runtime → components-math | `packages/components-math/src/function-graph.ts` `functionGraph`                    | unit. 0.5, 0, -2                                       |
+| LEARN-ENGINE-22    | 교과 개발자 → contract    | `packages/contract/src/component.ts` `BindingNames`. [변경 설계](function-graph.md) | unit. 속성에 따라 연결 이름이 달라지는 시험용 컴포넌트 |
 
 ### defineComponent
 
@@ -139,7 +140,7 @@ Turborepo와 Changesets는 추가하지 않는다. `pnpm -r`이 의존 순서대
 
 | 검증 항목                  | 근거                                                                                                                                              |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 인수 조건과 검증 방법      | 통과. 01–21이 공개 진입점과 테스트에 연결됐다.                                                                                                    |
+| 인수 조건과 검증 방법      | 통과. 01–22가 공개 진입점과 테스트에 연결됐다.                                                                                                    |
 | GoF 패턴 결정              | 통과. Strategy와 Observer의 역할, 협력, 검증 시나리오를 적었다.                                                                                   |
 | 상태 소유권과 불변식       | 통과. 상태는 `LearningRuntime`에만 있고 snapshot 교체 전후의 실패를 구분했다.                                                                     |
 | 입력·결과·실패 처리        | 통과. 실패마다 결과, 남는 상태, 처리 주체를 적었다.                                                                                               |

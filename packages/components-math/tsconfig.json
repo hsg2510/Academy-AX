@@ -4,5 +4,6 @@
         "lib": ["es2022"],
         "types": []
     },
-    "include": ["src"]
+    "include": ["src"],
+    "exclude": ["src/react"]
 }

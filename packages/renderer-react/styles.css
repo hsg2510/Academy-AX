@@ -1,0 +1,57 @@
+/* 모든 화면이 공유하는 색과 글자. 앱은 .learning-lesson에서 변수를 바꿔 쓸 수 있다. */
+.learning-lesson {
+    --learning-ink: #17233a;
+    --learning-muted: #56627a;
+    --learning-line: #d5dbe6;
+    --learning-surface: #ffffff;
+    --learning-accent: #1f5fd0;
+    --learning-point: #d1451b;
+    --learning-good: #14704a;
+    --learning-bad: #b3261e;
+
+    display: grid;
+    gap: 28px;
+    min-width: 0;
+    color: var(--learning-ink);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+.learning-lesson > * {
+    min-width: 0;
+    margin: 0;
+}
+
+.learning-header h1 {
+    margin: 0 0 8px;
+    font-size: clamp(1.5rem, 1.2rem + 1.6vw, 2.125rem);
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+}
+
+.learning-header p {
+    margin: 0;
+    color: var(--learning-muted);
+}
+
+.learning-status {
+    min-height: 1.6em;
+    margin: 0;
+    font-weight: 600;
+}
+
+.learning-status[data-tone='good'] {
+    color: var(--learning-good);
+}
+
+.learning-status[data-tone='bad'] {
+    color: var(--learning-bad);
+}
+
+.learning-lesson :is(button, input):focus-visible {
+    outline: 3px solid var(--learning-accent);
+    outline-offset: 3px;
+}

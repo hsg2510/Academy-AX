@@ -1,0 +1,51 @@
+{
+    "name": "@learning/renderer-react",
+    "version": "0.1.0",
+    "private": true,
+    "description": "등록한 화면으로 수업을 표시하고 입력을 엔진에 전달하는 React 렌더러",
+    "type": "module",
+    "sideEffects": [
+        "*.css"
+    ],
+    "files": [
+        "dist",
+        "styles.css"
+    ],
+    "exports": {
+        ".": {
+            "@learning/source": "./src/index.ts",
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./styles.css": "./styles.css"
+    },
+    "publishConfig": {
+        "exports": {
+            ".": {
+                "types": "./dist/index.d.ts",
+                "default": "./dist/index.js"
+            },
+            "./styles.css": "./styles.css"
+        }
+    },
+    "scripts": {
+        "build": "tsc -p tsconfig.build.json",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run --root ../.. packages/renderer-react/"
+    },
+    "peerDependencies": {
+        "@learning/contract": "workspace:^",
+        "@learning/runtime": "workspace:^",
+        "react": "^19.0.0",
+        "zod": "catalog:"
+    },
+    "devDependencies": {
+        "@learning/contract": "workspace:^",
+        "@learning/runtime": "workspace:^",
+        "react": "catalog:",
+        "zod": "catalog:",
+        "@types/react": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "4.1.12"
+    }
+}

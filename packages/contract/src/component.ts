@@ -22,6 +22,13 @@ export interface PropertyIssue {
     readonly message: string;
 }
 
+/**
+ * 변수를 연결해야 하는 자리의 이름. 수업에서 모두 연결해야 하며 다른 이름은 연결할 수 없다.
+ * 속성에 따라 이름이 달라지면 검사를 마친 속성을 받아 이름을 반환하는 순수 함수로 적는다.
+ */
+export type BindingNames<Props, Binding extends string> =
+    readonly Binding[] | ((props: Props) => readonly Binding[]);
+
 /** 답 하나를 채점한 결과. */
 export interface Grade {
     /** 정답이면 `correct`, 오답이면 `incorrect`. 부분 점수는 아직 없다. */
@@ -64,8 +71,8 @@ export interface ComponentSpec<Props, Binding extends string, Answer, Key> {
      * `z.object`는 정의에 없는 속성을 통과시켜 학생용 수업에 남긴다.
      */
     readonly props: ZodType<Props>;
-    /** 변수를 연결해야 하는 자리의 이름 목록. 수업에서 모두 연결해야 한다. */
-    readonly bindings: readonly Binding[];
+    /** 변수를 연결해야 하는 자리의 이름 */
+    readonly bindings: BindingNames<Props, Binding>;
     /**
      * 현재 변수로 관찰값을 계산한다. 예: 밑이 3이고 x가 2이면 9
      * 보여 줄 계산값이 없는 컴포넌트는 생략한다.
@@ -84,6 +91,8 @@ export interface Grader {
 
 /** 속성 검사를 통과해 바로 계산하고 채점할 수 있는 컴포넌트. */
 export interface ResolvedComponent {
+    /** 이 속성에서 변수를 연결해야 하는 자리의 이름 목록 */
+    readonly bindings: readonly string[];
     /** 관찰값을 계산한다. 계산 중 발생한 예외는 실패 결과로 반환한다. 관찰값이 없으면 생략된다. */
     readonly derive?: (read: (binding: string) => number) => Result<JsonValue, Error>;
     /** 정답을 검사하고 채점기를 만든다. 문제가 아닌 컴포넌트에서는 생략된다. */
@@ -101,8 +110,8 @@ export interface ComponentDefinition {
     readonly version: number;
     /** 컴포넌트의 용도 */
     readonly description: string;
-    /** 변수를 연결해야 하는 자리의 이름 목록 */
-    readonly bindings: readonly string[];
+    /** 변수를 연결해야 하는 자리의 이름 목록. 속성에 따라 달라지는 컴포넌트에서는 생략된다. */
+    readonly bindings?: readonly string[];
     /** 수업 JSON에서 읽은 속성을 검사하고, 통과하면 실행할 수 있는 컴포넌트를 반환한다. */
     resolve(props: unknown): Result<ResolvedComponent, readonly PropertyIssue[]>;
 }

@@ -21,8 +21,10 @@ export function inspectComponent(
     const found = findDefinition(registry, node, path);
     if ('code' in found) return { node, issues: [found] };
 
-    const issues = inspectBindings(found, variables, node, path);
     const resolved = found.resolve(node.props);
+    // 속성이 틀리면 이름이 고정된 컴포넌트만 연결할 자리를 알 수 있다.
+    const names = resolved.ok ? resolved.value.bindings : found.bindings;
+    const issues = inspectBindings(names, variables, node, path);
     return resolved.ok
         ? { node, resolved: resolved.value, issues }
         : {
@@ -53,12 +55,12 @@ function findDefinition(
 }
 
 function inspectBindings(
-    { bindings: names }: ComponentDefinition,
+    names: readonly string[] | undefined,
     variables: readonly NumberVariable[],
     { bindings }: ComponentNode,
     path: LessonIssue['path']
 ): LessonIssue[] {
-    const missing = names
+    const missing = (names ?? [])
         .filter((name) => !Object.hasOwn(bindings, name))
         .map((name) => ({
             code: 'missingBinding' as const,
@@ -67,7 +69,7 @@ function inspectBindings(
         }));
     const invalid = Object.entries(bindings).flatMap(([name, variableId]): LessonIssue[] => {
         const bindingPath = [...path, 'bindings', name];
-        if (!names.includes(name)) {
+        if (names && !names.includes(name)) {
             const message = `${name}은(는) 이 컴포넌트에서 연결할 수 없습니다.`;
             return [{ code: 'unknownBinding', path: bindingPath, message }];
         }

@@ -1,7 +1,8 @@
 import { defineComponent } from '@learning/contract';
 import { z } from 'zod';
 
-const props = z.strictObject({
+/** 화면도 같은 스키마를 사용한다. 패키지 밖으로는 공개하지 않는다. */
+export const multipleChoiceProps = z.strictObject({
     question: z.string().min(1),
     options: z
         .array(z.strictObject({ id: z.string().min(1), text: z.string().min(1) }))
@@ -13,7 +14,7 @@ const props = z.strictObject({
 });
 
 /** 실제 선택지의 ID만 통과시킨다. 답과 정답이 같은 규칙을 사용한다. */
-function optionId({ options }: z.infer<typeof props>): z.ZodType<string> {
+function optionId({ options }: z.infer<typeof multipleChoiceProps>): z.ZodType<string> {
     return z.enum(options.map(({ id }) => id));
 }
 
@@ -21,7 +22,7 @@ export const multipleChoice = defineComponent({
     type: 'basic.multipleChoice',
     version: 1,
     description: '선택지 중 하나를 고르는 문제',
-    props,
+    props: multipleChoiceProps,
     bindings: [],
     question: {
         answer: (current) => z.strictObject({ optionId: optionId(current) }),

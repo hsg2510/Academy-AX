@@ -1,0 +1,117 @@
+.learning-text {
+    white-space: pre-line;
+}
+
+.learning-slider {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 4px 16px;
+}
+
+.learning-slider label {
+    font-weight: 600;
+}
+
+.learning-slider output {
+    color: var(--learning-accent);
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+
+.learning-slider input,
+.learning-slider-limits {
+    grid-column: 1 / -1;
+}
+
+.learning-slider input {
+    width: 100%;
+    height: 32px;
+    margin: 0;
+    accent-color: var(--learning-accent);
+    cursor: pointer;
+}
+
+.learning-slider-limits {
+    display: flex;
+    justify-content: space-between;
+    color: var(--learning-muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.learning-choice {
+    padding-top: 28px;
+    border-top: 1px solid var(--learning-line);
+}
+
+.learning-choice fieldset {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.learning-choice legend {
+    margin-bottom: 12px;
+    padding: 0;
+    font-size: 1.1875rem;
+    font-weight: 700;
+}
+
+.learning-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 1px solid var(--learning-line);
+    border-radius: 8px;
+    background: var(--learning-surface);
+    cursor: pointer;
+}
+
+.learning-option:hover {
+    border-color: var(--learning-muted);
+}
+
+.learning-option:has(input:checked) {
+    border-color: var(--learning-accent);
+    box-shadow: inset 0 0 0 1px var(--learning-accent);
+}
+
+.learning-option input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--learning-accent);
+}
+
+.learning-choice button {
+    justify-self: start;
+    margin-top: 6px;
+    padding: 12px 24px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--learning-accent);
+    color: #ffffff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.learning-choice button:disabled,
+.learning-choice [aria-disabled='true'],
+.learning-choice [aria-disabled='true'] .learning-option {
+    cursor: not-allowed;
+}
+
+.learning-choice button:disabled,
+.learning-choice button[aria-disabled='true'] {
+    background: #e3e7ee;
+    color: var(--learning-muted);
+}

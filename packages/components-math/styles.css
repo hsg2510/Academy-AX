@@ -1,0 +1,183 @@
+.learning-graph {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 16px 32px;
+}
+
+.learning-graph > svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.learning-graph text {
+    fill: var(--learning-muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.learning-grid {
+    stroke: var(--learning-line);
+    stroke-width: 1;
+}
+
+.learning-axis line {
+    stroke: var(--learning-ink);
+    stroke-width: 1.75;
+}
+
+.learning-axis path {
+    fill: var(--learning-ink);
+}
+
+.learning-graph .learning-axis text {
+    fill: var(--learning-ink);
+    font-size: 18px;
+    font-style: italic;
+    font-weight: 600;
+}
+
+/* 흰 테두리를 둘러 격자와 겹쳐도 글자가 또렷하다. */
+.learning-graph .learning-formula {
+    fill: var(--learning-series, var(--learning-accent));
+    stroke: var(--learning-surface);
+    stroke-width: 5;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    font-weight: 700;
+}
+
+.learning-variable,
+.learning-exponent {
+    font-style: italic;
+}
+
+.learning-exponent {
+    font-size: 0.7em;
+}
+
+.learning-curve {
+    fill: none;
+    stroke: var(--learning-series, var(--learning-accent));
+    stroke-width: 3;
+    stroke-linejoin: round;
+}
+
+/* 자기 선에서 떨어진 함수식을 선의 꼭대기와 잇는다. */
+.learning-leader {
+    fill: none;
+    stroke: var(--learning-series, var(--learning-accent));
+    stroke-width: 1.25;
+    stroke-dasharray: 3 3;
+}
+
+.learning-dot {
+    fill: var(--learning-series, var(--learning-point));
+    stroke: var(--learning-surface);
+    stroke-width: 2;
+}
+
+.learning-graph table {
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.learning-graph caption {
+    padding-bottom: 4px;
+    font-weight: 600;
+    text-align: left;
+}
+
+.learning-graph :is(th, td) {
+    padding: 6px 0;
+    border-bottom: 1px solid var(--learning-line);
+    font-weight: 400;
+    text-align: right;
+}
+
+.learning-graph thead th {
+    color: var(--learning-muted);
+    font-style: italic;
+}
+
+.learning-graph :is(th, td) + :is(th, td) {
+    min-width: 7em;
+    padding-left: 16px;
+}
+
+.learning-graph td {
+    font-weight: 700;
+}
+
+@media (max-width: 640px) {
+    .learning-graph {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/*
+ * 여러 함수를 함께 그릴 때의 색. 흰 바탕에서 글자로도 읽을 수 있고 색각 이상에서도 구분된다.
+ * 주황과 초록, 파랑과 초록은 차이가 작은 경우가 있어 선마다 붙는 함수식과 함께 쓴다.
+ */
+.learning-graph [data-series='1'] {
+    --learning-series: #1f5fd0;
+}
+
+.learning-graph [data-series='2'] {
+    --learning-series: #c2410c;
+}
+
+.learning-graph [data-series='3'] {
+    --learning-series: #00704a;
+}
+
+.learning-graph [data-series='4'] {
+    --learning-series: #7a1fa2;
+}
+
+/* 표의 너비를 열 개수로 고정한다. 함수식의 길이가 바뀌어도 그래프의 크기가 달라지지 않는다. */
+.learning-graph-mixed {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.learning-graph-mixed > svg {
+    flex: 1 1 440px;
+    min-width: 0;
+}
+
+.learning-graph-mixed table {
+    flex: none;
+    max-width: 100%;
+    table-layout: fixed;
+    font-size: 0.9375rem;
+}
+
+.learning-graph-mixed :is(th, td) {
+    box-sizing: border-box;
+    width: 84px;
+    vertical-align: bottom;
+}
+
+.learning-graph-mixed :is(th, td) + :is(th, td) {
+    min-width: 0;
+    padding-left: 10px;
+}
+
+.learning-graph-mixed :is(th, td):first-child {
+    width: 40px;
+}
+
+.learning-graph-mixed thead th {
+    color: var(--learning-series, var(--learning-muted));
+    font-style: normal;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.learning-graph-mixed sup {
+    font-size: 0.7em;
+    font-style: italic;
+    line-height: 0;
+}

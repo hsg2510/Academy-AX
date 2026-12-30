@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { basicPlugin } from '@learning/components-basic';
 import { mathPlugin } from '@learning/components-math';
 import {
@@ -19,14 +18,13 @@ import { createRuntime } from '@learning/runtime';
 import type { LearningRuntime } from '@learning/runtime';
 import { expect } from 'vitest';
 import { z } from 'zod';
+import EXAMPLE from './example-lesson.json' with { type: 'json' };
 
 type Path = readonly (string | number)[];
 
-const EXAMPLE = readFileSync(new URL('example-lesson.json', import.meta.url), 'utf8');
-
 /** 명세의 ‘예시 수업’. 호출할 때마다 새 객체를 만든다. */
 export function exampleLesson(): object {
-    return JSON.parse(EXAMPLE) as object;
+    return structuredClone(EXAMPLE);
 }
 
 /** 수업의 한 위치만 바꾼다. 값이 undefined이면 속성을 삭제한다. */

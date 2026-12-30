@@ -1,5 +1,5 @@
 {
-    "exclude": [".ade", "node_modules", "dist", "packages/*/dist"],
+    "exclude": [".ade", "node_modules", "dist", "packages/*/dist", "apps"],
     "compilerOptions": {
         "target": "ES2022",
         "lib": ["dom", "dom.iterable", "esnext"],
@@ -19,6 +19,7 @@
         "exactOptionalPropertyTypes": true,
         "noImplicitOverride": true,
         "noPropertyAccessFromIndexSignature": true,
-        "verbatimModuleSyntax": true
+        "verbatimModuleSyntax": true,
+        "jsx": "react-jsx"
     }
 }

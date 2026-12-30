@@ -2,39 +2,66 @@
     "name": "@learning/components-basic",
     "version": "0.1.0",
     "private": true,
-    "description": "텍스트, 슬라이더, 객관식 컴포넌트",
+    "description": "텍스트, 슬라이더, 객관식 컴포넌트와 React 화면",
     "type": "module",
-    "sideEffects": false,
+    "sideEffects": [
+        "*.css"
+    ],
     "files": [
-        "dist"
+        "dist",
+        "styles.css"
     ],
     "exports": {
         ".": {
             "@learning/source": "./src/index.ts",
             "types": "./dist/index.d.ts",
             "default": "./dist/index.js"
-        }
+        },
+        "./react": {
+            "@learning/source": "./src/react/index.ts",
+            "types": "./dist/react/index.d.ts",
+            "default": "./dist/react/index.js"
+        },
+        "./styles.css": "./styles.css"
     },
     "publishConfig": {
         "exports": {
             ".": {
                 "types": "./dist/index.d.ts",
                 "default": "./dist/index.js"
-            }
+            },
+            "./react": {
+                "types": "./dist/react/index.d.ts",
+                "default": "./dist/react/index.js"
+            },
+            "./styles.css": "./styles.css"
         }
     },
     "scripts": {
-        "build": "tsc -p tsconfig.build.json",
-        "typecheck": "tsc --noEmit",
+        "build": "tsc -p tsconfig.build.json && tsc -p src/react/tsconfig.build.json",
+        "typecheck": "tsc --noEmit && tsc --noEmit -p src/react",
         "test": "vitest run --root ../.. packages/components-basic/"
     },
     "peerDependencies": {
         "@learning/contract": "workspace:^",
+        "@learning/renderer-react": "workspace:^",
+        "react": "^19.0.0",
         "zod": "catalog:"
+    },
+    "peerDependenciesMeta": {
+        "@learning/renderer-react": {
+            "optional": true
+        },
+        "react": {
+            "optional": true
+        }
     },
     "devDependencies": {
         "@learning/contract": "workspace:^",
+        "@learning/renderer-react": "workspace:^",
+        "react": "catalog:",
         "zod": "catalog:",
+        "@types/react": "catalog:",
         "typescript": "catalog:",
         "vitest": "4.1.12"
     }
