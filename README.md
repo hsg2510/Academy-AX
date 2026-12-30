@@ -53,11 +53,12 @@ pnpm --filter @learning/learn dev    # http://localhost:4311
 codex login status                              # Logged in using ChatGPT
 pnpm --filter @learning/studio dev:codex        # http://localhost:4310
 STUDIO_GENERATOR=codex pnpm verify:model        # 정해 둔 요청 12개를 실제 모델로 확인한다
+STUDIO_GENERATOR=codex pnpm verify:review 3     # 문구 검토 10개를 세 번 확인한다
 ```
 
 **OpenAI API** — `apps/studio/.env.local`에 `OPENAI_API_KEY`를 적고 `pnpm --filter @learning/studio dev`를 실행한다. 여러 사람이 쓰는 서버에서는 이 방식을 쓴다.
 
-- 요청을 보낼 때마다 교사의 문장과 수업 원본(정답 포함)이 OpenAI로 전송된다. Codex는 ChatGPT 요금제의 한도를 쓰고, API는 사용료가 든다.
+- 요청을 보낼 때마다 교사의 문장과 수업 원본(정답 포함)이 OpenAI로 전송된다. 제안을 받으면 문구를 검토하느라 모델을 한 번 더 부른다. Codex는 ChatGPT 요금제의 한도를 쓰고, API는 사용료가 든다.
 - 기본 모델은 `gpt-6.3-astra`이고 추론 강도는 `medium`이다. 모델은 `OPENAI_MODEL`로 바꾼다.
 - `STUDIO_GENERATOR=scripted`를 적으면 키가 있어도 정해 둔 응답을 쓴다. `pnpm e2e`가 이 설정을 쓴다.
 

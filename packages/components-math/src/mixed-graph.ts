@@ -30,6 +30,7 @@ export const mixedGraph = defineComponent({
         '일차함수, 이차함수, 지수함수를 최대 네 개까지 한 좌표평면에 그린 그래프와 관찰값. 계수마다 고정한 수를 쓰거나 변수를 연결한다.',
     props: mixedGraphProps,
     bindings: mixedGraphBindings,
+    screen: ({ probes }) => ({ values: [{ name: 'x', numbers: probes }] }),
     derive: ({ functions, probes }, read) => ({
         functions: functions.map((spec) => {
             const target = resolveFunction(spec, read);

@@ -25,6 +25,7 @@ export const functionGraph = defineComponent({
     description: '연결한 변수에 따라 달라지는 지수함수의 그래프와 관찰값',
     props: functionGraphProps,
     bindings: ['base'],
+    screen: ({ probes }) => ({ values: [{ name: 'x', numbers: probes }] }),
     derive: ({ probes }, read) => {
         const base = read('base');
         return { points: probes.map((x) => ({ x, y: exponential(base, x) })) };

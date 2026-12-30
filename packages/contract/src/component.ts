@@ -59,6 +59,25 @@ export interface QuestionSpec<Props, Answer, Key> {
     readonly example: QuestionExample<Props, Key>;
 }
 
+/** 학생이 화면에서 읽는 문장 하나 */
+export interface ScreenText {
+    /** 속성 안의 위치. 예: `['options', 0, 'text']` */
+    readonly path: readonly (string | number)[];
+    readonly text: string;
+    /** 문장의 쓰임. 안내문은 `guide`, 문제는 `question`, 선택지는 `option` */
+    readonly role: 'guide' | 'question' | 'option';
+}
+
+/** 학생이 화면에서 읽고 조작하고 볼 수 있는 것. 문구가 화면과 맞는지 검토할 때 쓴다. */
+export interface ScreenContent<Binding extends string = string> {
+    /** 화면에 보이는 순서대로 적은 문장 */
+    readonly texts?: readonly ScreenText[];
+    /** 조작 장치. 화면에 적힌 이름과, 바꾸는 변수를 연결한 자리의 이름 */
+    readonly controls?: readonly { readonly name: string; readonly binding: Binding }[];
+    /** 정해진 값에서만 관찰할 수 있는 것. 예: x가 -1과 2일 때만 표시하면 `{ name: 'x', numbers: [-1, 2] }` */
+    readonly values?: readonly { readonly name: string; readonly numbers: readonly number[] }[];
+}
+
 /**
  * 교과 개발자가 새 컴포넌트를 만들 때 작성하는 명세. `defineComponent`에 넘긴다.
  *
@@ -87,6 +106,11 @@ export interface ComponentSpec<Props, Binding extends string, Answer, Key> {
      * `read`는 연결한 변수의 현재 값을 읽으며 `bindings`에 선언한 이름만 받는다.
      */
     readonly derive?: (props: Props, read: (binding: Binding) => number) => JsonValue;
+    /**
+     * 학생이 화면에서 읽고 조작하고 볼 수 있는 것을 알려 준다.
+     * 생략하면 이 컴포넌트의 문장은 검토하지 않고, 다른 문장이 화면과 맞는지도 코드로 확인하지 않는다.
+     */
+    readonly screen?: (props: Props) => ScreenContent<Binding>;
     /** 답을 받고 채점하는 방법. 문제가 아닌 컴포넌트는 생략한다. */
     readonly question?: QuestionSpec<Props, Answer, Key>;
 }
@@ -103,6 +127,8 @@ export interface ResolvedComponent {
     readonly bindings: readonly string[];
     /** 관찰값을 계산한다. 계산 중 발생한 예외는 실패 결과로 반환한다. 관찰값이 없으면 생략된다. */
     readonly derive?: (read: (binding: string) => number) => Result<JsonValue, Error>;
+    /** 학생이 화면에서 읽고 조작하고 볼 수 있는 것을 구한다. 컴포넌트가 알려 주지 않으면 생략된다. */
+    readonly screen?: () => ScreenContent;
     /** 정답을 검사하고 채점기를 만든다. 문제가 아닌 컴포넌트에서는 생략된다. */
     readonly createGrader?: (key: unknown) => Result<Grader, readonly PropertyIssue[]>;
 }

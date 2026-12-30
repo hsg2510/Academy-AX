@@ -130,6 +130,28 @@ const RESPONSES: Readonly<Record<string, Responses>> = {
             kind: 'edit',
             commands: [{ type: 'updateVariable', variableId: 'base', changes: { min: 0 } }],
         },
+        '안내문에서 밑을 a라고 불러줘': {
+            kind: 'edit',
+            commands: [
+                {
+                    type: 'updateComponent',
+                    componentId: 'intro',
+                    changes: {
+                        props: { text: 'a를 키워 보세요. x가 2일 때 y는 어떻게 달라지나요?' },
+                    },
+                },
+            ],
+        },
+        '그래프에서 x가 2인 점을 빼줘': {
+            kind: 'edit',
+            commands: [
+                {
+                    type: 'updateComponent',
+                    componentId: 'plot',
+                    changes: { props: { probes: [-1] } },
+                },
+            ],
+        },
         '문제를 더 쉽게 바꿔줘': {
             kind: 'question',
             text: '어느 문제를 바꿀까요? 문제의 순서와 바꿀 내용을 함께 적어 주세요.',

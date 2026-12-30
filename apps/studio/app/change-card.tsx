@@ -1,6 +1,6 @@
 import { compareLessons } from '@learning/authoring';
 import type { AuthorLesson } from '@learning/contract';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { describeFields, nameItem, titleOf } from '../lib/change-text';
 import type { FieldText } from '../lib/change-text';
 
@@ -10,10 +10,12 @@ export interface ChangeCardProps {
     /** 제안한 수업 */
     readonly after: AuthorLesson;
     readonly onDecide: (decision: 'applied' | 'discarded') => void;
+    /** 결정하는 버튼 위에 보여 줄 문구 검토 */
+    readonly children: ReactNode;
 }
 
 /** 제안으로 바뀌는 항목과 그대로인 항목을 보여 주고 교사의 결정을 받는다. */
-export function ChangeCard({ before, after, onDecide }: ChangeCardProps): ReactElement {
+export function ChangeCard({ before, after, onDecide, children }: ChangeCardProps): ReactElement {
     const { changes, unchanged } = compareLessons(before?.definition, after.definition);
     return (
         <section className="studio-changes" aria-labelledby="studio-changes-title">
@@ -33,9 +35,10 @@ export function ChangeCard({ before, after, onDecide }: ChangeCardProps): ReactE
                 </p>
             )}
             <p className="studio-note">
-                수업 검사를 통과했습니다. 문구와 정답이 맞는지는 자동으로 검토하지 않으니 적용하기
+                수업 검사를 통과했습니다. 정답과 해설이 맞는지는 자동으로 검토하지 않으니 적용하기
                 전에 직접 확인해 주세요.
             </p>
+            {children}
             <Decision onDecide={onDecide} />
         </section>
     );

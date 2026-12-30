@@ -3,6 +3,7 @@ import type { Authoring, AuthoringOptions } from '@learning/authoring';
 import { validateLesson } from '@learning/contract';
 import type { ComponentRegistry } from '@learning/contract';
 import { z } from 'zod';
+import { readJsonBody } from './json-request';
 import type { ProposalReply } from './proposal-reply';
 
 const proposalRequest = z.strictObject({ text: z.string(), lesson: z.unknown() });
@@ -17,8 +18,7 @@ export function createProposalHandler(
 ): (request: Request) => Promise<Response> {
     const authoring = createAuthoring(options);
     return async (request) => {
-        if (!isJson(request)) return new Response(null, { status: 400 });
-        const body = proposalRequest.safeParse(await readJson(request));
+        const body = proposalRequest.safeParse(await readJsonBody(request));
         if (!body.success) return new Response(null, { status: 400 });
         const result = await handle(authoring, options.components, body.data);
         if (!result) return new Response(null, { status: 400 });
@@ -48,21 +48,4 @@ async function handle(
 
 function reply(body: ProposalReply): Response {
     return Response.json(body);
-}
-
-/**
- * 다른 웹 페이지가 교사의 브라우저로 모델을 부르지 못하게 한다.
- * 브라우저는 이 형식의 요청을 다른 출처로 보내기 전에 서버의 허락을 구한다.
- */
-function isJson({ headers }: Request): boolean {
-    return headers.get('content-type')?.split(';', 1)[0]?.trim() === 'application/json';
-}
-
-/** @returns 본문의 JSON. 읽을 수 없으면 undefined */
-async function readJson(request: Request): Promise<unknown> {
-    try {
-        return await request.json();
-    } catch {
-        return undefined;
-    }
 }

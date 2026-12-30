@@ -1,5 +1,8 @@
-import type { Generation, GenerationContext } from '@learning/authoring';
+import type { Generation, GenerationContext, GenerationPort } from '@learning/authoring';
 import { z } from 'zod';
+import { RefusedError, readJson } from './ask.js';
+import type { AskModel } from './ask.js';
+import { writeInstructions } from './instructions.js';
 
 /**
  * 모델과 주고받는 응답 형식. 엄격한 구조화 출력에 맞춰 모든 속성을 필수로 적고 바꾸지 않는 값은 `null`로 받는다.
@@ -134,19 +137,39 @@ function replyTo({ lesson }: Target): z.ZodType<{ result: Generation }> {
     return lesson ? editReply : createReply;
 }
 
-/** 모델의 추론 강도. 두 연결이 같은 값을 쓴다. */
-export const REASONING_EFFORT = 'medium';
+/** 모델이 요청을 거절했을 때 교사에게 보여 줄 말 */
+const REFUSED: Generation = {
+    kind: 'question',
+    text: '이 요청은 처리할 수 없습니다. 다른 내용으로 요청해 주세요.',
+};
 
-/** 응답을 기다리는 최대 시간(밀리초). 브라우저가 기다리는 60초보다 먼저 끝나야 교사가 실패한 이유를 볼 수 있다. */
-export const RESPONSE_TIMEOUT = 50_000;
+/** 모델에 수정 명령이나 새 수업을 만들게 하는 생성기를 만든다. */
+export function generateWith(ask: AskModel): GenerationPort {
+    return {
+        generate: async (context) => {
+            try {
+                const text = await ask({
+                    name: 'lesson_edit',
+                    instructions: writeInstructions(context),
+                    input: writeInput(context),
+                    schema: replySchema(context),
+                });
+                return readReply(text, context);
+            } catch (error) {
+                if (error instanceof RefusedError) return REFUSED;
+                throw error;
+            }
+        },
+    };
+}
 
 /** 모델에 보내는 요청과 수업. 속성의 뜻은 지시문의 ‘입력’에 있다. */
-export function writeInput({ text, ...context }: GenerationContext): string {
+function writeInput({ text, ...context }: GenerationContext): string {
     return JSON.stringify({ request: text, ...context });
 }
 
 /** 모델에 요구하는 응답의 JSON Schema. 부분 수정과 새 수업의 형식이 다르다. */
-export function replySchema(target: Target): object {
+function replySchema(target: Target): object {
     const { $schema: _dialect, ...schema } = z.toJSONSchema(replyTo(target), { io: 'input' });
     return schema;
 }
@@ -156,13 +179,8 @@ export function replySchema(target: Target): object {
  *
  * @returns 형식이 다르면 받은 값 그대로. 받는 쪽이 다시 검사해 거부한다.
  */
-export function readReply(text: string, target: Target): unknown {
-    let value: unknown;
-    try {
-        value = JSON.parse(text);
-    } catch {
-        return text;
-    }
+function readReply(text: string, target: Target): unknown {
+    const value = readJson(text);
     const parsed = replyTo(target).safeParse(value);
     return parsed.success ? parsed.data.result : value;
 }

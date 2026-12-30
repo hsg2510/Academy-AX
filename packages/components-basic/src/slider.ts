@@ -10,4 +10,5 @@ export const slider = defineComponent({
     description: '연결한 숫자 변수를 바꾸는 조작 장치',
     props: sliderProps,
     bindings: ['value'],
+    screen: ({ label }) => ({ controls: [{ name: label, binding: 'value' }] }),
 });

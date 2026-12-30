@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import type { ReactElement, ReactNode, Ref } from 'react';
 import type { ChatMessage } from '../lib/draft-state';
 
@@ -9,12 +9,17 @@ export interface ChatLogProps {
     readonly messages: readonly ChatMessage[];
     /** 아직 수업이 없어 새로 만드는 중인지 여부 */
     readonly creating: boolean;
+    /** 이 ID의 메시지 바로 아래에 `note`를 보여 준다. */
+    readonly noteAt: number | undefined;
+    /** 지난 메시지에 딸린 내용. 새 메시지가 와도 자리를 지킨다. */
+    readonly note: ReactNode;
     /** 마지막 메시지 아래에 보여 줄 제안 */
     readonly children: ReactNode;
 }
 
 /** 제작 대화. 새 메시지가 오면 그 메시지부터 보이게 스크롤한다. */
-export function ChatLog({ messages, creating, children }: ChatLogProps): ReactElement {
+export function ChatLog(props: ChatLogProps): ReactElement {
+    const { messages, creating, noteAt, note, children } = props;
     const log = useRef<HTMLDivElement>(null);
     const latest = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -31,7 +36,10 @@ export function ChatLog({ messages, creating, children }: ChatLogProps): ReactEl
             </p>
             <div role="log" aria-label="제작 대화">
                 {messages.map((message) => (
-                    <Message key={message.id} ref={latest} message={message} />
+                    <Fragment key={message.id}>
+                        <Message ref={latest} message={message} />
+                        {message.id === noteAt && note}
+                    </Fragment>
                 ))}
             </div>
             {children}

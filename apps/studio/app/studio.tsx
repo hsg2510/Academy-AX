@@ -5,13 +5,18 @@ import type { AuthorLesson, AuthorLessonDefinition } from '@learning/contract';
 import { useReducer, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { components } from '../lib/components';
-import { canSend, reduceDraft, startDraft } from '../lib/draft-state';
+import { canSend, reduceDraft, reviewOf, startDraft } from '../lib/draft-state';
 import type { DraftEvent, DraftState } from '../lib/draft-state';
 import { requestProposal } from '../lib/proposal-client';
+import { requestReview } from '../lib/review-client';
 import { ChangeCard } from './change-card';
+import type { ChangeCardProps } from './change-card';
 import { ChatLog } from './chat-log';
 import { Composer } from './composer';
+import type { ComposerProps } from './composer';
 import { Preview } from './preview';
+import { ReviewCard } from './review-card';
+import type { ReviewCardProps } from './review-card';
 import { StudioBar } from './studio-bar';
 
 export interface StudioProps {
@@ -62,35 +67,130 @@ interface ChatProps extends Omit<StudioProps, 'definition'> {
 }
 
 function Chat({ draft, dispatch, examples, scripted }: ChatProps): ReactElement {
-    const input = useRef<HTMLTextAreaElement>(null);
-    const { lesson, proposal, messages } = draft;
-
-    const send = async (text: string): Promise<boolean> => {
-        dispatch({ type: 'sent', text });
-        const result = await requestProposal(text, lesson);
-        dispatch({ type: 'replied', result });
-        return result.kind !== 'unavailable';
-    };
+    const { insert, ...request } = useRequestText();
+    const { lesson } = draft;
+    const actions = useDraftActions(draft, dispatch);
     const decide = (type: 'applied' | 'discarded'): void => {
         dispatch({ type });
         // 누른 버튼이 사라지므로 다음에 쓸 입력란으로 초점을 옮긴다.
-        input.current?.focus();
+        request.input.current?.focus();
     };
     return (
         <aside className="studio-chat" aria-label="제작 채팅">
-            <ChatLog messages={messages} creating={!lesson}>
-                {proposal && <ChangeCard before={lesson} after={proposal} onDecide={decide} />}
-            </ChatLog>
+            <Conversation
+                draft={draft}
+                scripted={scripted}
+                onDecide={decide}
+                onRetry={actions.retryReview}
+                onInsert={insert}
+            />
             <Composer
-                input={input}
+                {...request}
                 blocked={explainBlock(draft)}
                 label={lesson ? '고칠 내용' : '만들 수업'}
                 examples={lesson ? examples.edit : examples.create}
                 scripted={scripted}
-                onSend={send}
+                onSend={actions.send}
             />
         </aside>
     );
+}
+
+interface RequestText extends Pick<ComposerProps, 'input' | 'text' | 'onText'> {
+    /** 적고 있던 글을 남기고 다음 줄에 넣은 뒤 입력란으로 초점을 옮긴다. */
+    readonly insert: (request: string) => void;
+}
+
+function useRequestText(): RequestText {
+    const input = useRef<HTMLTextAreaElement>(null);
+    const [text, setText] = useState('');
+    return {
+        input,
+        text,
+        onText: setText,
+        insert: (request) => {
+            setText((current) => (current.trim() === '' ? request : `${current}\n${request}`));
+            input.current?.focus();
+        },
+    };
+}
+
+interface DraftActions {
+    /** @returns 서버가 요청을 받았는지 여부 */
+    readonly send: (text: string) => Promise<boolean>;
+    readonly retryReview: (lesson: AuthorLesson) => void;
+}
+
+/** 서버에 제안과 검토를 요청하고 결과를 상태에 넣는다. */
+function useDraftActions(
+    { lesson }: DraftState,
+    dispatch: (event: DraftEvent) => void
+): DraftActions {
+    const review = async (target: AuthorLesson): Promise<void> => {
+        dispatch({ type: 'reviewed', lesson: target, result: await requestReview(target) });
+    };
+    return {
+        send: async (text) => {
+            dispatch({ type: 'sent', text });
+            const result = await requestProposal(text, lesson);
+            dispatch({ type: 'replied', result });
+            // 검토가 끝나기 전에도 교사가 제안을 보고 결정할 수 있게 기다리지 않는다.
+            if (result.kind === 'proposal') void review(result.lesson);
+            return result.kind !== 'unavailable';
+        },
+        retryReview: (target) => {
+            dispatch({ type: 'reviewing', lesson: target });
+            void review(target);
+        },
+    };
+}
+
+interface ConversationProps
+    extends
+        Pick<ChangeCardProps, 'onDecide'>,
+        Pick<ReviewCardProps, 'scripted' | 'onRetry'>,
+        Required<Pick<ReviewCardProps, 'onInsert'>> {
+    readonly draft: DraftState;
+}
+
+/** 대화와 결정할 제안. 적용한 수업의 경고는 적용한 자리에 남긴다. */
+function Conversation(props: ConversationProps): ReactElement {
+    const { draft, onDecide, onInsert, ...options } = props;
+    const { lesson, proposal, messages, appliedAt } = draft;
+    const review = reviewOf(draft);
+    return (
+        <ChatLog
+            messages={messages}
+            creating={!lesson}
+            noteAt={appliedAt}
+            note={<AppliedReview draft={draft} onInsert={onInsert} {...options} />}
+        >
+            {proposal && (
+                <ChangeCard before={lesson} after={proposal} onDecide={onDecide}>
+                    {review && (
+                        <ReviewCard
+                            review={review}
+                            lesson={proposal}
+                            before={lesson}
+                            {...options}
+                        />
+                    )}
+                </ChangeCard>
+            )}
+        </ChatLog>
+    );
+}
+
+/** 적용한 수업의 문구 검토. 새 제안을 결정하는 동안과 고칠 문장이 없을 때는 보여 주지 않는다. */
+function AppliedReview({
+    draft,
+    ...options
+}: Omit<ConversationProps, 'onDecide'>): ReactElement | null {
+    const { lesson, proposal } = draft;
+    const review = reviewOf(draft);
+    if (!lesson || proposal || !review) return null;
+    if (review.kind === 'reviewed' && review.findings.length === 0) return null;
+    return <ReviewCard review={review} lesson={lesson} {...options} />;
 }
 
 function EmptyPreview(): ReactElement {

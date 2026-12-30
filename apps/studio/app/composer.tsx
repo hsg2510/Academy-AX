@@ -1,10 +1,20 @@
 import { MAX_REQUEST_LENGTH } from '@learning/authoring';
 import { useState } from 'react';
-import type { KeyboardEvent, ReactElement, RefObject, SyntheticEvent } from 'react';
+import type {
+    Dispatch,
+    KeyboardEvent,
+    ReactElement,
+    RefObject,
+    SetStateAction,
+    SyntheticEvent,
+} from 'react';
 
 export interface ComposerProps {
     /** 결정이 끝난 뒤 초점을 되돌릴 입력란 */
     readonly input: RefObject<HTMLTextAreaElement | null>;
+    /** 입력란에 적은 글 */
+    readonly text: string;
+    readonly onText: Dispatch<SetStateAction<string>>;
     /** 입력란의 이름. 예: `고칠 내용` */
     readonly label: string;
     /** 지금 보낼 수 없는 이유. 보낼 수 있으면 없다. */
@@ -21,13 +31,19 @@ export function Composer(props: ComposerProps): ReactElement {
     const { input, label, blocked, examples, scripted } = props;
     const request = useRequest(props);
     const pick = (example: string): void => {
-        request.change(example);
+        props.onText(example);
         input.current?.focus();
     };
     return (
         <form className="studio-composer" onSubmit={request.submit}>
             <Examples requests={examples} scripted={scripted} onPick={pick} />
-            <RequestField input={input} label={label} request={request} />
+            <RequestField
+                input={input}
+                label={label}
+                text={props.text}
+                onText={props.onText}
+                request={request}
+            />
             <p id="studio-request-status" role="status">
                 {blocked ?? request.problem}
             </p>
@@ -39,11 +55,11 @@ export function Composer(props: ComposerProps): ReactElement {
     );
 }
 
-interface RequestFieldProps extends Pick<ComposerProps, 'input' | 'label'> {
+interface RequestFieldProps extends Pick<ComposerProps, 'input' | 'label' | 'text' | 'onText'> {
     readonly request: RequestInput;
 }
 
-function RequestField({ input, label, request }: RequestFieldProps): ReactElement {
+function RequestField({ input, label, text, onText, request }: RequestFieldProps): ReactElement {
     return (
         <>
             <label htmlFor="studio-request">{label}</label>
@@ -51,11 +67,11 @@ function RequestField({ input, label, request }: RequestFieldProps): ReactElemen
                 id="studio-request"
                 ref={input}
                 rows={3}
-                value={request.text}
+                value={text}
                 aria-describedby="studio-request-status"
                 aria-invalid={request.problem !== undefined}
                 onChange={(event) => {
-                    request.change(event.target.value);
+                    onText(event.target.value);
                 }}
                 onKeyDown={request.submitOnEnter}
             />
@@ -64,42 +80,35 @@ function RequestField({ input, label, request }: RequestFieldProps): ReactElemen
 }
 
 interface RequestInput {
-    readonly text: string;
     /** 보내려던 글의 문제. 없거나 글을 고치면 undefined */
     readonly problem: string | undefined;
-    readonly change: (text: string) => void;
     readonly submit: (event: SyntheticEvent) => void;
     readonly submitOnEnter: (event: KeyboardEvent) => void;
 }
 
-type RequestOptions = Pick<ComposerProps, 'label' | 'blocked' | 'onSend'>;
+type RequestOptions = Pick<ComposerProps, 'text' | 'onText' | 'label' | 'blocked' | 'onSend'>;
 
 /** 입력한 글을 검사해 보내고, 서버가 받지 못하면 되돌린다. */
-function useRequest({ label, blocked, onSend }: RequestOptions): RequestInput {
-    const [text, setText] = useState('');
-    const [problem, setProblem] = useState<string>();
+function useRequest({ text, onText, label, blocked, onSend }: RequestOptions): RequestInput {
+    const [rejected, setRejected] = useState<{ readonly text: string; readonly problem: string }>();
     const send = async (): Promise<void> => {
         if (blocked !== undefined) return;
         const request = text.trim();
-        const found = inspectRequest(request, label);
-        setProblem(found);
-        if (found !== undefined) return;
-        setText('');
+        const problem = inspectRequest(request, label);
+        setRejected(problem === undefined ? undefined : { text, problem });
+        if (problem !== undefined) return;
+        onText('');
         const received = await onSend(request);
         // 기다리는 동안 새로 적은 글이 있으면 덮어쓰지 않는다.
-        if (!received) setText((current) => (current === '' ? request : current));
+        if (!received) onText((current) => (current === '' ? request : current));
     };
     const submit = (event: SyntheticEvent): void => {
         event.preventDefault();
         void send();
     };
     return {
-        text,
-        problem,
-        change: (value) => {
-            setText(value);
-            setProblem(undefined);
-        },
+        // 글을 고치면 이전 글의 문제는 보여 주지 않는다.
+        problem: rejected?.text === text ? rejected.problem : undefined,
         submit,
         submitOnEnter: (event) => {
             if (isSendKey(event)) submit(event);

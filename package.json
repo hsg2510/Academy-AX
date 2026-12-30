@@ -18,6 +18,7 @@
         "test": "vitest run",
         "e2e": "pnpm build && playwright test",
         "verify:model": "tsx --conditions @learning/source --env-file-if-exists=apps/studio/.env.local scripts/verify-model.ts",
+        "verify:review": "tsx --conditions @learning/source --env-file-if-exists=apps/studio/.env.local scripts/verify-review.ts",
         "build:packages": "pnpm --filter './packages/*' run build"
     },
     "devDependencies": {

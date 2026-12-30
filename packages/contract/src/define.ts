@@ -26,7 +26,7 @@ const questionExample = z.object({ props: z.json(), key: z.json() });
 export function defineComponent<Props, Binding extends string = never, Answer = never, Key = never>(
     spec: ComponentSpec<Props, Binding, Answer, Key>
 ): ComponentDefinition {
-    const { type, version, description, bindings, derive, question } = spec;
+    const { type, version, description, bindings, derive, screen, question } = spec;
     const summary = {
         type,
         version,
@@ -44,6 +44,7 @@ export function defineComponent<Props, Binding extends string = never, Answer = 
                 value: {
                     bindings: Object.freeze([...listBindings(bindings, props.value)]),
                     ...(derive && { derive: (read) => observe(() => derive(props.value, read)) }),
+                    ...(screen && { screen: () => screen(props.value) }),
                     ...(question && { createGrader: graderFactory(props.value, question) }),
                 },
             };

@@ -368,4 +368,3 @@ code: [packages/authoring, packages/llm-adapters, apps/studio]
 ## 결정되지 않은 것
 
 - 컴포넌트 30개와 변수 10개는 임시로 정한 값이다.
-- 문구 규칙에 어긋난 문장은 경고만 하는 방안을 제안한다. 문구 검토를 만들 때 확정한다.

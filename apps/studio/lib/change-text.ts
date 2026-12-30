@@ -111,7 +111,8 @@ function isObvious({ path, before, after }: FieldChange): boolean {
     return fixed || (root === 'bindings' && empty);
 }
 
-function nameField(path: FieldChange['path']): string {
+/** 항목 안의 위치를 교사가 읽을 이름으로 바꾼다. 예: `힌트 1번째` */
+export function nameField(path: FieldChange['path']): string {
     const parts = path
         .filter((part) => !WRAPPERS.has(part))
         .map((part) =>

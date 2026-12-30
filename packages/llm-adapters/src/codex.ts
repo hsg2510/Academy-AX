@@ -1,19 +1,21 @@
-import type { GenerationPort } from '@learning/authoring';
+import type { GenerationPort, ReviewPort } from '@learning/authoring';
 import { execFile } from 'node:child_process';
 import type { ExecFileException } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import { writeInstructions } from './instructions.js';
-import { REASONING_EFFORT, RESPONSE_TIMEOUT, readReply, replySchema, writeInput } from './wire.js';
+import { REASONING_EFFORT, RESPONSE_TIMEOUT } from './ask.js';
+import type { AskModel } from './ask.js';
+import { reviewWith } from './review.js';
+import { generateWith } from './wire.js';
 
 /** 진행 이벤트까지 담은 출력의 한도(바이트) */
 const MAX_OUTPUT = 10 * 1024 * 1024;
 const SCHEMA_FILE = 'schema.json';
 
 /**
- * Codex가 쓰지 못하게 하는 기능. 수업을 고치는 데는 글을 쓰는 것 말고 필요한 권한이 없다.
+ * Codex가 쓰지 못하게 하는 기능. 수업을 고치거나 검토하는 데는 글을 쓰는 것 말고 필요한 권한이 없다.
  * `code_mode_host`를 끄면 나머지 도구를 실행하는 곳이 없어져 여기에 빠진 도구도 실패한다.
  */
 const DISABLED_FEATURES = [
@@ -55,18 +57,24 @@ export interface CodexOptions {
 
 /** ChatGPT로 로그인한 Codex CLI로 수정 명령이나 새 수업을 만드는 생성기. 이 컴퓨터에서 개발할 때만 쓴다. */
 export function createCodexGeneration(options: CodexOptions): GenerationPort {
-    return {
-        generate: async (context) => {
-            const folder = await mkdtemp(path.join(tmpdir(), 'lesson-codex-'));
-            try {
-                const schema = JSON.stringify(replySchema(context));
-                await writeFile(path.join(folder, SCHEMA_FILE), schema);
-                const prompt = `${writeInstructions(context)}\n\n# 이번 입력\n${writeInput(context)}`;
-                return readReply(findAnswer(await run(options, folder, prompt)), context);
-            } finally {
-                await rm(folder, { recursive: true, force: true });
-            }
-        },
+    return generateWith(askCodex(options));
+}
+
+/** ChatGPT로 로그인한 Codex CLI로 문구를 검토하는 검토기. 이 컴퓨터에서 개발할 때만 쓴다. */
+export function createCodexReview(options: CodexOptions): ReviewPort {
+    return reviewWith(askCodex(options));
+}
+
+function askCodex(options: CodexOptions): AskModel {
+    return async ({ instructions, input, schema }) => {
+        const folder = await mkdtemp(path.join(tmpdir(), 'lesson-codex-'));
+        try {
+            await writeFile(path.join(folder, SCHEMA_FILE), JSON.stringify(schema));
+            const prompt = `${instructions}\n\n# 이번 입력\n${input}`;
+            return findAnswer(await run(options, folder, prompt));
+        } finally {
+            await rm(folder, { recursive: true, force: true });
+        }
     };
 }
 

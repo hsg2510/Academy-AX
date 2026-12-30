@@ -24,6 +24,15 @@ export const multipleChoice = defineComponent({
     description: '선택지 중 하나를 고르는 문제',
     props: multipleChoiceProps,
     bindings: [],
+    screen: ({ question, options }) => ({
+        texts: [
+            { path: ['question'], text: question, role: 'question' },
+            ...options.map(
+                ({ text }, index) =>
+                    ({ path: ['options', index, 'text'], text, role: 'option' }) as const
+            ),
+        ],
+    }),
     question: {
         answer: (current) => z.strictObject({ optionId: optionId(current) }),
         key: (current) => z.strictObject({ correctOptionId: optionId(current) }),
