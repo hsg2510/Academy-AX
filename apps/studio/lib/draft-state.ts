@@ -12,8 +12,8 @@ export interface ChatMessage {
 
 /** Studio에서 고치고 있는 수업. 새로고침하면 사라진다. */
 export interface DraftState {
-    /** 교사가 확정한 수업. ‘적용’에서만 바뀐다. */
-    readonly lesson: AuthorLesson;
+    /** 교사가 확정한 수업. ‘적용’에서만 바뀐다. 새 수업을 적용하기 전에는 undefined다. */
+    readonly lesson: AuthorLesson | undefined;
     /** 교사가 아직 결정하지 않은 제안 */
     readonly proposal: AuthorLesson | undefined;
     /** 제안을 기다리는 중인지 여부 */
@@ -28,7 +28,8 @@ export type DraftEvent =
     | { readonly type: 'replied'; readonly result: ProposalResult }
     | { readonly type: 'applied' | 'discarded' | 'restarted' };
 
-export function startDraft(lesson: AuthorLesson): DraftState {
+/** @param lesson 고칠 수업. 새 수업을 만들려면 undefined */
+export function startDraft(lesson: AuthorLesson | undefined): DraftState {
     return { lesson, proposal: undefined, waiting: false, run: 0, messages: [] };
 }
 
@@ -77,7 +78,10 @@ function receive(state: DraftState, result: ProposalResult): DraftState {
     switch (result.kind) {
         case 'proposal': {
             const proposed = { ...state, proposal: result.lesson, run: state.run + 1 };
-            return say(proposed, { text: '제안을 만들었습니다. 바뀌는 내용을 확인해 주세요.' });
+            const text = state.lesson
+                ? '제안을 만들었습니다. 바뀌는 내용을 확인해 주세요.'
+                : '새 수업을 제안합니다. 내용을 확인해 주세요.';
+            return say(proposed, { text });
         }
         case 'question': {
             return say(state, { text: result.text });

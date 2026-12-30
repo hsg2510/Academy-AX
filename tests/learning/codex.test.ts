@@ -107,6 +107,20 @@ it('LEARN-AUTHOR-26 수업은 표준 입력으로 보내고 API와 같은 응답
     expect(args[args.indexOf('--effort') + 1]).toBe('medium');
 });
 
+it('LEARN-CREATE-10 Codex에도 새 수업의 지시와 응답 형식을 보낸다', async () => {
+    installAnswer(JSON.stringify({ result: { kind: 'question', text: '?' } }));
+    const generation = createCodexGeneration({ model: 'test-model', env: serverEnv() });
+    const authoring = createAuthoring({ components: registry, generation, onError: vi.fn() });
+    const result = await authoring.create({ text: TEXT, lessonId: 'new-1' });
+    expect(result).toEqual({ ok: true, value: { kind: 'question', text: '?' } });
+
+    const { input, schema } = received();
+    expect(JSON.parse(input.slice(input.lastIndexOf('\n{')))).toMatchObject({ lesson: null });
+    expect(input).not.toContain('updateComponent');
+    expect(JSON.stringify(schema)).toContain('"create"');
+    expect(JSON.stringify(schema)).not.toContain('commands');
+});
+
 it('LEARN-AUTHOR-26 권한을 끄고 비어 있는 임시 폴더에서 실행한 뒤 지운다', async () => {
     installAnswer('{}');
     await request();

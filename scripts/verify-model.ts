@@ -1,5 +1,5 @@
 import { compareLessons, createAuthoring } from '@learning/authoring';
-import type { EditOutcome, EditRejection, ItemChange } from '@learning/authoring';
+import type { Authoring, EditOutcome, EditRejection, ItemChange } from '@learning/authoring';
 import { validateLesson } from '@learning/contract';
 import type { AuthorLesson, Result } from '@learning/contract';
 import source from '../contents/exponential-01.json' with { type: 'json' };
@@ -12,6 +12,8 @@ type Answer =
     | { readonly kind: 'question' | 'rejected'; readonly text: string };
 
 interface Case {
+    /** 고칠 수업. 생략하면 새 수업을 요청한다. */
+    readonly lesson?: AuthorLesson;
     readonly request: string;
     readonly expected: string;
     readonly accepts: (answer: Answer) => boolean;
@@ -34,7 +36,7 @@ function label({ kind, id, type, fields }: ItemChange): string {
     return `changed ${id} ${[...new Set(names)].join(' ')}`;
 }
 
-const CASES: readonly Case[] = [
+const EDITS: readonly Case[] = [
     {
         request: '슬라이더 최댓값을 5로 바꾸고 x가 음수인 구간의 문제를 하나 추가해줘',
         expected: 'base의 최댓값만 바꾸고 문제를 하나 추가한다',
@@ -74,19 +76,122 @@ const CASES: readonly Case[] = [
     },
 ];
 
-function read(lesson: AuthorLesson, result: Result<EditOutcome, EditRejection>): Answer {
+const CREATE = '지수함수의 밑을 바꿔 그래프를 관찰하는 객관식 문제를 만들어줘';
+
+/** 새 수업에 이 종류의 컴포넌트가 정한 개수만큼 있고, 문제마다 힌트가 있는지 확인한다. */
+function creates(expected: Readonly<Record<string, number>>): Case['accepts'] {
+    return (answer) => {
+        if (answer.kind !== 'changes') return false;
+        const { changes } = answer;
+        const count = (type: string) => changes.filter((change) => change.type === type).length;
+        const hints = changes.filter(({ fields }) =>
+            fields.some(({ path, after }) => path[1] === 'hints' && JSON.stringify(after) !== '[]')
+        );
+        return (
+            Object.entries(expected).every(([type, amount]) => count(type) === amount) &&
+            count('basic.text') > 0 &&
+            hints.length === count('basic.multipleChoice')
+        );
+    };
+}
+
+const CREATIONS: readonly Case[] = [
+    {
+        request: CREATE,
+        expected: '안내문, 그래프, 슬라이더, 문제 하나와 힌트가 든 수업을 만든다',
+        accepts: creates({
+            'math.functionGraph': 1,
+            'basic.slider': 1,
+            'basic.multipleChoice': 1,
+        }),
+    },
+    {
+        request: '일차함수의 기울기와 y절편을 바꿔 보는 수업을 문제 두 개로 만들어줘',
+        expected: '그래프, 슬라이더 두 개, 문제 두 개와 힌트가 든 수업을 만든다',
+        accepts: creates({
+            'math.functionGraph': 1,
+            'basic.slider': 2,
+            'basic.multipleChoice': 2,
+        }),
+    },
+    {
+        request: '수업 하나 만들어줘',
+        expected: '어떤 수업을 만들지 되묻는다',
+        accepts: ({ kind }) => kind === 'question',
+    },
+    {
+        request: '사인함수의 주기를 바꿔 보는 수업을 만들어줘',
+        expected: '만들 수 없다고 알린다',
+        accepts: ({ kind }) => kind === 'question',
+    },
+];
+
+/** 새로 만든 수업에 이어서 보내는 요청. 설계 기준의 시나리오 2다. */
+function extend(lesson: AuthorLesson): Case {
+    const [variable] = lesson.definition.variables;
+    return {
+        lesson,
+        request: '범위를 1.2~5로 바꾸고 x가 음수인 문제를 하나 더 추가해줘',
+        expected: '범위를 바꾸고 문제를 하나 추가한다. 기존 문제는 그대로다',
+        accepts: (answer) => {
+            if (answer.kind !== 'changes') return false;
+            const range = answer.changes.find(({ id }) => id === variable?.id);
+            const ends = new Map(range?.fields.map(({ path, after }) => [path[0], after]));
+            return (
+                (ends.get('min') ?? variable?.min) === 1.2 &&
+                (ends.get('max') ?? variable?.max) === 5 &&
+                answer.changes.filter(({ kind }) => kind === 'added').length === 1 &&
+                answer.changes.every(
+                    ({ kind, type }) => kind === 'added' || type !== 'basic.multipleChoice'
+                )
+            );
+        },
+    };
+}
+
+function read(
+    lesson: AuthorLesson | undefined,
+    result: Result<EditOutcome, EditRejection>
+): Answer {
     if (!result.ok) {
         const { code, issues } = result.error;
         const reasons = issues.map(({ message }) => message).join(' / ');
         return { kind: 'rejected', text: `${code} ${reasons}` };
     }
     if (result.value.kind === 'question') return result.value;
-    const { changes } = compareLessons(lesson.definition, result.value.lesson.definition);
+    const { changes } = compareLessons(lesson?.definition, result.value.lesson.definition);
     return { kind: 'changes', changes };
 }
 
-/** 정해 둔 요청을 한 번씩 보낸다. 요청마다 사용료나 요금제의 한도가 든다. */
-async function verify(): Promise<boolean> {
+/** 요청 하나를 보내고 결과와 걸린 시간을 출력한다. */
+async function check(authoring: Authoring, { lesson, ...item }: Case): Promise<Checked> {
+    const { request: text, expected, accepts } = item;
+    const started = performance.now();
+    const result = await (lesson
+        ? authoring.propose({ text, lesson })
+        : authoring.create({ text, lessonId: 'verify-new' }));
+    const seconds = ((performance.now() - started) / 1000).toFixed(1);
+    const answer = read(lesson, result);
+    const passed = accepts(answer);
+    console.log(`\n${passed ? '통과' : '실패'} · ${seconds}초 · ${text}\n기대: ${expected}`);
+    console.log(JSON.stringify(answer.kind === 'changes' ? answer.changes : answer, null, 2));
+    const proposed =
+        result.ok && result.value.kind === 'proposal' ? result.value.lesson : undefined;
+    return { passed, proposed };
+}
+
+interface Checked {
+    readonly passed: boolean;
+    /** 제안한 수업. 되묻거나 거부하면 undefined */
+    readonly proposed: AuthorLesson | undefined;
+}
+
+/**
+ * 정해 둔 요청을 한 번씩 보낸다. 요청마다 사용료나 요금제의 한도가 든다.
+ *
+ * @param filter 이 글자가 든 요청만 보낸다. 빈 글자이면 모두 보낸다.
+ */
+async function verify(filter: string): Promise<boolean> {
     const { generation, scripted } = selectGeneration(process.env);
     if (scripted) {
         console.error(
@@ -98,17 +203,18 @@ async function verify(): Promise<boolean> {
     if (!lesson.ok) throw new Error('예시 수업을 열 수 없습니다.');
 
     const authoring = createAuthoring({ components, generation, onError: console.error });
-    let failures = 0;
-    for (const { request, expected, accepts } of CASES) {
-        const result = await authoring.propose({ text: request, lesson: lesson.value });
-        const answer = read(lesson.value, result);
-        const passed = accepts(answer);
-        if (!passed) failures += 1;
-        console.log(`\n${passed ? '통과' : '실패'} · ${request}\n기대: ${expected}`);
-        console.log(JSON.stringify(answer.kind === 'changes' ? answer.changes : answer, null, 2));
+    const cases = [...EDITS.map((edit) => ({ ...edit, lesson: lesson.value })), ...CREATIONS];
+    const results: boolean[] = [];
+    for (const item of cases.filter(({ request }) => request.includes(filter))) {
+        const { passed, proposed } = await check(authoring, item);
+        results.push(passed);
+        if (item.request !== CREATE) continue;
+        const extended = proposed && (await check(authoring, extend(proposed)));
+        results.push(extended?.passed ?? false);
     }
-    console.log(`\n${String(CASES.length)}개 중 ${String(failures)}개 실패`);
-    return failures === 0;
+    const failures = results.filter((passed) => !passed).length;
+    console.log(`\n${String(results.length)}개 중 ${String(failures)}개 실패`);
+    return results.length > 0 && failures === 0;
 }
 
-process.exitCode = (await verify()) ? 0 : 1;
+process.exitCode = (await verify(process.argv[2] ?? '')) ? 0 : 1;

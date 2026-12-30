@@ -5,8 +5,8 @@ import { describeFields, nameItem, titleOf } from '../lib/change-text';
 import type { FieldText } from '../lib/change-text';
 
 export interface ChangeCardProps {
-    /** 제안하기 전의 수업 */
-    readonly before: AuthorLesson;
+    /** 제안하기 전의 수업. 새 수업이면 undefined */
+    readonly before: AuthorLesson | undefined;
     /** 제안한 수업 */
     readonly after: AuthorLesson;
     readonly onDecide: (decision: 'applied' | 'discarded') => void;
@@ -14,10 +14,10 @@ export interface ChangeCardProps {
 
 /** 제안으로 바뀌는 항목과 그대로인 항목을 보여 주고 교사의 결정을 받는다. */
 export function ChangeCard({ before, after, onDecide }: ChangeCardProps): ReactElement {
-    const { changes, unchanged } = compareLessons(before.definition, after.definition);
+    const { changes, unchanged } = compareLessons(before?.definition, after.definition);
     return (
         <section className="studio-changes" aria-labelledby="studio-changes-title">
-            <h2 id="studio-changes-title">변경 제안</h2>
+            <h2 id="studio-changes-title">{before ? '변경 제안' : '새 수업 제안'}</h2>
             <ul>
                 {changes.map((change) => (
                     <Change
@@ -27,9 +27,11 @@ export function ChangeCard({ before, after, onDecide }: ChangeCardProps): ReactE
                     />
                 ))}
             </ul>
-            <p className="studio-unchanged">
-                그대로인 항목: {unchanged.map((item) => nameItem(item)).join(', ') || '없음'}
-            </p>
+            {before && (
+                <p className="studio-unchanged">
+                    그대로인 항목: {unchanged.map((item) => nameItem(item)).join(', ') || '없음'}
+                </p>
+            )}
             <p className="studio-note">
                 수업 검사를 통과했습니다. 문구와 정답이 맞는지는 자동으로 검토하지 않으니 적용하기
                 전에 직접 확인해 주세요.

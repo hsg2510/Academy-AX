@@ -15,12 +15,20 @@ export interface EditRequest {
     readonly lesson: AuthorLesson;
 }
 
+/** 교사의 새 수업 요청 하나 */
+export interface CreateRequest {
+    /** 교사가 채팅에 적은 문장 */
+    readonly text: string;
+    /** 새 수업에 붙일 ID. 생성기는 정할 수 없다. */
+    readonly lessonId: string;
+}
+
 /** 생성기에 전달하는 정보 */
 export interface GenerationContext {
     /** 앞뒤 공백을 뺀 요청 문장 */
     readonly text: string;
-    /** 고칠 수업의 원본 */
-    readonly lesson: AuthorLessonDefinition;
+    /** 고칠 수업의 원본. 새 수업을 만들 때는 null이다. */
+    readonly lesson: AuthorLessonDefinition | null;
     /** 수업에 넣을 수 있는 컴포넌트의 규격 */
     readonly components: readonly ComponentDescription[];
     readonly limits: GenerationLimits;
@@ -36,9 +44,13 @@ export interface GenerationLimits {
     readonly variables: number;
 }
 
-/** 요청 문장을 수정 명령으로 바꾸는 외부 작업. 모델이나 고정 응답이 구현한다. */
+/** 요청 문장을 수정 명령이나 새 수업으로 바꾸는 외부 작업. 모델이나 고정 응답이 구현한다. */
 export interface GenerationPort {
-    /** @returns `Generation` 형식의 응답. 신뢰하지 않고 다시 검사하므로 타입은 `unknown`이다. */
+    /**
+     * `lesson`이 있으면 `edit`, null이면 `create`로 답한다. 어느 쪽이든 `question`으로 되물을 수 있다.
+     *
+     * @returns `Generation` 형식의 응답. 신뢰하지 않고 다시 검사하므로 타입은 `unknown`이다.
+     */
     generate(context: GenerationContext): Promise<unknown>;
 }
 
@@ -72,10 +84,12 @@ export interface EditRejection {
     readonly issues: readonly PropertyIssue[];
 }
 
-/** 수업을 고치는 제안을 만든다. 상태가 없으며 저장하지 않는다. */
+/** 수업을 고치거나 새로 만드는 제안을 만든다. 상태가 없으며 저장하지 않는다. */
 export interface Authoring {
     /** 요청을 제안으로 바꾼다. 예상할 수 있는 실패는 모두 결과로 반환한다. */
     propose(request: EditRequest): Promise<Result<EditOutcome, EditRejection>>;
+    /** 새 수업을 제안한다. 검사와 실패 처리는 `propose`와 같다. */
+    create(request: CreateRequest): Promise<Result<EditOutcome, EditRejection>>;
 }
 
 export interface AuthoringOptions {

@@ -1,4 +1,9 @@
-import type { AssessmentItem, ComponentNode, NumberVariable } from '@learning/contract';
+import type {
+    AssessmentItem,
+    AuthorLessonDefinition,
+    ComponentNode,
+    NumberVariable,
+} from '@learning/contract';
 import { z } from 'zod';
 
 /** 제안 하나에 넣을 수 있는 명령의 최대 개수 */
@@ -74,16 +79,36 @@ const editCommand = z.discriminatedUnion('type', [
 /** 수업의 한 부분을 바꾸는 명령. 바꿀 대상을 ID로 지정한다. */
 export type EditCommand = z.infer<typeof editCommand>;
 
-/** 생성기가 돌려줄 수 있는 응답 */
-export const generation = z.discriminatedUnion('kind', [
+/** 수업 ID, 형식 버전, 튜터 정책은 코드가 정하므로 받지 않는다. */
+const lessonContent = z.strictObject({
+    title: z.string(),
+    objective: z.string(),
+    variables: z.array(numberVariable),
+    components: z.array(componentNode).min(1),
+    assessment: z.array(assessment.extend({ componentId: id })),
+}) satisfies z.ZodType<Omit<AuthorLessonDefinition, 'schemaVersion' | 'id' | 'tutorPolicy'>>;
+
+/** 새 수업에서 생성기가 정할 수 있는 내용 */
+export type LessonContent = z.infer<typeof lessonContent>;
+
+/** 요청이 모호해 교사에게 되묻는 말 */
+const question = z.strictObject({ kind: z.literal('question'), text: z.string().trim().min(1) });
+
+/** 수업을 고칠 때 받을 수 있는 응답 */
+export const editGeneration = z.discriminatedUnion('kind', [
     /** 적은 순서대로 적용할 명령 */
     z.strictObject({
         kind: z.literal('edit'),
         commands: z.array(editCommand).min(1).max(MAX_COMMANDS),
     }),
-    /** 요청이 모호해 교사에게 되묻는 말 */
-    z.strictObject({ kind: z.literal('question'), text: z.string().trim().min(1) }),
+    question,
+]);
+
+/** 새 수업을 만들 때 받을 수 있는 응답 */
+export const createGeneration = z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('create'), lesson: lessonContent }),
+    question,
 ]);
 
 /** 생성기 어댑터가 만들어야 하는 응답. 받은 값은 다시 검사한다. */
-export type Generation = z.infer<typeof generation>;
+export type Generation = z.infer<typeof editGeneration> | z.infer<typeof createGeneration>;

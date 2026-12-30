@@ -20,7 +20,7 @@ export default async function StudioLessonPage({ params }: Props): Promise<React
     return (
         <Studio
             definition={lesson.definition}
-            examples={listRequests(lessonId)}
+            examples={{ create: [], edit: listRequests(lessonId) }}
             scripted={selectGeneration(process.env).scripted}
         />
     );

@@ -32,14 +32,14 @@ export interface LessonComparison {
 /**
  * 두 수업의 차이를 항목별로 구한다. 생성기의 설명을 쓰지 않고 실제 내용만 비교한다.
  *
- * @param before 이전 수업
+ * @param before 이전 수업. 새 수업이라 없으면 undefined이며 모든 항목이 추가로 나온다.
  * @param after 새 수업
  */
 export function compareLessons(
-    before: AuthorLessonDefinition,
+    before: AuthorLessonDefinition | undefined,
     after: AuthorLessonDefinition
 ): LessonComparison {
-    const previous = listEntries(before);
+    const previous = before ? listEntries(before) : [];
     const next = listEntries(after);
     const changes: ItemChange[] = [];
     const unchanged: LessonItem[] = [];
@@ -51,7 +51,7 @@ export function compareLessons(
         }
         const fields = [
             ...diff(content, current.content),
-            ...(item.target === 'lesson' ? diffOrder(before, after) : []),
+            ...(before && item.target === 'lesson' ? diffOrder(before, after) : []),
         ];
         if (fields.length > 0) changes.push({ ...current.item, kind: 'changed', fields });
         else if (item.target !== 'lesson') unchanged.push(item);

@@ -7,12 +7,14 @@ const MARGIN = 12;
 
 export interface ChatLogProps {
     readonly messages: readonly ChatMessage[];
+    /** 아직 수업이 없어 새로 만드는 중인지 여부 */
+    readonly creating: boolean;
     /** 마지막 메시지 아래에 보여 줄 제안 */
     readonly children: ReactNode;
 }
 
 /** 제작 대화. 새 메시지가 오면 그 메시지부터 보이게 스크롤한다. */
-export function ChatLog({ messages, children }: ChatLogProps): ReactElement {
+export function ChatLog({ messages, creating, children }: ChatLogProps): ReactElement {
     const log = useRef<HTMLDivElement>(null);
     const latest = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -22,8 +24,10 @@ export function ChatLog({ messages, children }: ChatLogProps): ReactElement {
     return (
         <div className="studio-log" ref={log}>
             <p className="studio-note">
-                고칠 내용을 적으면 바뀌는 부분을 먼저 보여 드립니다. 적용한 내용은 아직 저장되지
-                않아 새로고침하면 사라집니다.
+                {creating
+                    ? '만들 수업을 적으면 내용을 먼저 보여 드립니다.'
+                    : '고칠 내용을 적으면 바뀌는 부분을 먼저 보여 드립니다.'}{' '}
+                적용한 내용은 아직 저장되지 않아 새로고침하면 사라집니다.
             </p>
             <div role="log" aria-label="제작 대화">
                 {messages.map((message) => (

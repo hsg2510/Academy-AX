@@ -40,7 +40,14 @@ const bindings = z
 
 const id = z.string();
 const after = orNull(id);
+const component = z.strictObject({ id, type: z.string(), version: z.number(), props, bindings });
+const assessment = z.strictObject({
+    key,
+    hints: z.array(z.string()),
+    explanation: z.string(),
+});
 const range = { initial: z.number(), min: z.number(), max: z.number(), step: z.number() };
+const variable = z.strictObject({ id, type: only('number'), ...range });
 
 const command = z.union([
     z.strictObject({
@@ -49,10 +56,7 @@ const command = z.union([
             .strictObject({ title: orNull(z.string()), objective: orNull(z.string()) })
             .transform((changes) => omitNull(changes)),
     }),
-    z.strictObject({
-        type: only('addVariable'),
-        variable: z.strictObject({ id, type: only('number'), ...range }),
-    }),
+    z.strictObject({ type: only('addVariable'), variable }),
     z.strictObject({
         type: only('updateVariable'),
         variableId: id,
@@ -70,18 +74,13 @@ const command = z.union([
         .strictObject({
             type: only('addComponent'),
             after,
-            component: z.strictObject({
-                id,
-                type: z.string(),
-                version: z.number(),
-                props,
-                bindings,
-            }),
-            assessment: orNull(
-                z.strictObject({ key, hints: z.array(z.string()), explanation: z.string() })
-            ),
+            component,
+            assessment: orNull(assessment),
         })
-        .transform(({ assessment, ...rest }) => ({ ...rest, ...(assessment && { assessment }) })),
+        .transform(({ assessment: added, ...rest }) => ({
+            ...rest,
+            ...(added && { assessment: added }),
+        })),
     z.strictObject({
         type: only('updateComponent'),
         componentId: id,
@@ -104,13 +103,36 @@ const command = z.union([
     }),
 ]);
 
-/** 최상위에는 객체만 쓸 수 있어 응답을 `result`에 담는다. */
-const reply = z.strictObject({
+const question = z.strictObject({ kind: only('question'), text: z.string() });
+
+/** 부분 수정의 응답. 최상위에는 객체만 쓸 수 있어 `result`에 담는다. */
+const editReply = z.strictObject({
+    result: z.union([z.strictObject({ kind: only('edit'), commands: z.array(command) }), question]),
+}) satisfies z.ZodType<{ result: Generation }>;
+
+/** 새 수업의 응답 */
+const createReply = z.strictObject({
     result: z.union([
-        z.strictObject({ kind: only('edit'), commands: z.array(command) }),
-        z.strictObject({ kind: only('question'), text: z.string() }),
+        z.strictObject({
+            kind: only('create'),
+            lesson: z.strictObject({
+                title: z.string(),
+                objective: z.string(),
+                variables: z.array(variable),
+                components: z.array(component),
+                assessment: z.array(assessment.extend({ componentId: id })),
+            }),
+        }),
+        question,
     ]),
 }) satisfies z.ZodType<{ result: Generation }>;
+
+/** 응답 형식을 고르는 데 필요한 값 */
+type Target = Pick<GenerationContext, 'lesson'>;
+
+function replyTo({ lesson }: Target): z.ZodType<{ result: Generation }> {
+    return lesson ? editReply : createReply;
+}
 
 /** 모델의 추론 강도. 두 연결이 같은 값을 쓴다. */
 export const REASONING_EFFORT = 'medium';
@@ -123,9 +145,9 @@ export function writeInput({ text, ...context }: GenerationContext): string {
     return JSON.stringify({ request: text, ...context });
 }
 
-/** 모델에 요구하는 응답의 JSON Schema */
-export function replySchema(): object {
-    const { $schema: _dialect, ...schema } = z.toJSONSchema(reply, { io: 'input' });
+/** 모델에 요구하는 응답의 JSON Schema. 부분 수정과 새 수업의 형식이 다르다. */
+export function replySchema(target: Target): object {
+    const { $schema: _dialect, ...schema } = z.toJSONSchema(replyTo(target), { io: 'input' });
     return schema;
 }
 
@@ -134,13 +156,13 @@ export function replySchema(): object {
  *
  * @returns 형식이 다르면 받은 값 그대로. 받는 쪽이 다시 검사해 거부한다.
  */
-export function readReply(text: string): unknown {
+export function readReply(text: string, target: Target): unknown {
     let value: unknown;
     try {
         value = JSON.parse(text);
     } catch {
         return text;
     }
-    const parsed = reply.safeParse(value);
+    const parsed = replyTo(target).safeParse(value);
     return parsed.success ? parsed.data.result : value;
 }

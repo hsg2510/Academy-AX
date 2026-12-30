@@ -5,6 +5,8 @@ import type { KeyboardEvent, ReactElement, RefObject, SyntheticEvent } from 'rea
 export interface ComposerProps {
     /** 결정이 끝난 뒤 초점을 되돌릴 입력란 */
     readonly input: RefObject<HTMLTextAreaElement | null>;
+    /** 입력란의 이름. 예: `고칠 내용` */
+    readonly label: string;
     /** 지금 보낼 수 없는 이유. 보낼 수 있으면 없다. */
     readonly blocked: string | undefined;
     /** 채팅에 넣을 수 있는 예시 요청 */
@@ -16,8 +18,8 @@ export interface ComposerProps {
 }
 
 export function Composer(props: ComposerProps): ReactElement {
-    const { input, blocked, examples, scripted, onSend } = props;
-    const request = useRequest(blocked, onSend);
+    const { input, label, blocked, examples, scripted } = props;
+    const request = useRequest(props);
     const pick = (example: string): void => {
         request.change(example);
         input.current?.focus();
@@ -25,7 +27,7 @@ export function Composer(props: ComposerProps): ReactElement {
     return (
         <form className="studio-composer" onSubmit={request.submit}>
             <Examples requests={examples} scripted={scripted} onPick={pick} />
-            <RequestField input={input} request={request} />
+            <RequestField input={input} label={label} request={request} />
             <p id="studio-request-status" role="status">
                 {blocked ?? request.problem}
             </p>
@@ -37,14 +39,14 @@ export function Composer(props: ComposerProps): ReactElement {
     );
 }
 
-interface RequestFieldProps extends Pick<ComposerProps, 'input'> {
+interface RequestFieldProps extends Pick<ComposerProps, 'input' | 'label'> {
     readonly request: RequestInput;
 }
 
-function RequestField({ input, request }: RequestFieldProps): ReactElement {
+function RequestField({ input, label, request }: RequestFieldProps): ReactElement {
     return (
         <>
-            <label htmlFor="studio-request">고칠 내용</label>
+            <label htmlFor="studio-request">{label}</label>
             <textarea
                 id="studio-request"
                 ref={input}
@@ -70,14 +72,16 @@ interface RequestInput {
     readonly submitOnEnter: (event: KeyboardEvent) => void;
 }
 
+type RequestOptions = Pick<ComposerProps, 'label' | 'blocked' | 'onSend'>;
+
 /** 입력한 글을 검사해 보내고, 서버가 받지 못하면 되돌린다. */
-function useRequest(blocked: string | undefined, onSend: ComposerProps['onSend']): RequestInput {
+function useRequest({ label, blocked, onSend }: RequestOptions): RequestInput {
     const [text, setText] = useState('');
     const [problem, setProblem] = useState<string>();
     const send = async (): Promise<void> => {
         if (blocked !== undefined) return;
         const request = text.trim();
-        const found = inspectRequest(request);
+        const found = inspectRequest(request, label);
         setProblem(found);
         if (found !== undefined) return;
         setText('');
@@ -142,8 +146,8 @@ function Examples({ requests, scripted, onPick }: ExamplesProps): ReactElement {
 }
 
 /** @returns 보낼 수 없는 이유. 보낼 수 있으면 undefined */
-function inspectRequest(request: string): string | undefined {
-    if (request === '') return '고칠 내용을 적어 주세요.';
+function inspectRequest(request: string, label: string): string | undefined {
+    if (request === '') return `${label}을 적어 주세요.`;
     if (request.length <= MAX_REQUEST_LENGTH) return undefined;
     return `${String(MAX_REQUEST_LENGTH)}자까지 적을 수 있습니다. 지금은 ${String(request.length)}자입니다.`;
 }

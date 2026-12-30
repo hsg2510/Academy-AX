@@ -89,3 +89,13 @@ it('LEARN-AUTHOR-06 거부한 이유에 문제의 위치를 함께 적는다', (
     });
     expect(messages[0]?.details).toEqual(['숫자가 아닙니다. (위치: commands.0.changes.min)']);
 });
+
+it('LEARN-CREATE-12 새 수업의 글에는 튜터 정책과 컴포넌트의 위치가 없다', () => {
+    const { changes } = compareLessons(undefined, before.definition);
+    const texts = changes.map((change) =>
+        describeFields(change, { before: undefined, after: before })
+    );
+    expect(texts[0]?.map(({ name }) => name)).toEqual(['제목', '학습 목표']);
+    expect(texts.flat().map(({ name }) => name)).not.toContain('위치');
+    expect(texts.at(-1)).toContainEqual({ name: '정답', after: '감소한다' });
+});

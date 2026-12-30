@@ -53,7 +53,8 @@ export interface FieldText {
 }
 
 interface Lessons {
-    readonly before: AuthorLesson;
+    /** 새 수업이면 undefined */
+    readonly before: AuthorLesson | undefined;
     readonly after: AuthorLesson;
 }
 
@@ -73,7 +74,8 @@ export function describeFields(change: ItemChange, lessons: Lessons): FieldText[
         }));
     if (change.target !== 'component') return fields;
     return [
-        ...describePosition(change, lessons.after),
+        // 새 수업은 모든 항목을 순서대로 보여 주므로 위치를 따로 적지 않는다.
+        ...(lessons.before ? describePosition(change, lessons.after) : []),
         ...fields,
         ...describeAnswer(change, lessons),
     ];
@@ -89,7 +91,7 @@ function describePosition({ kind, id }: ItemChange, { definition }: AuthorLesson
 
 /** 정답의 ID가 그대로여도 그 선택지의 문구가 바뀌면 다른 답이 정답이 된다. */
 function describeAnswer({ id }: ItemChange, lessons: Lessons): FieldText[] {
-    const before = findAnswer(lessons.before, id);
+    const before = lessons.before && findAnswer(lessons.before, id);
     const after = findAnswer(lessons.after, id);
     if (before === after) return [];
     return [
@@ -101,11 +103,12 @@ function describeAnswer({ id }: ItemChange, lessons: Lessons): FieldText[] {
     ];
 }
 
-/** 추가하거나 삭제한 항목의 제목에 이미 드러난 값과 빈 연결은 다시 적지 않는다. */
+/** 추가하거나 삭제한 항목의 제목에 이미 드러난 값, 빈 연결, 고를 수 없는 튜터 정책은 적지 않는다. */
 function isObvious({ path, before, after }: FieldChange): boolean {
     const [root] = path;
     const empty = JSON.stringify(before ?? after) === '{}';
-    return root === 'type' || root === 'version' || (root === 'bindings' && empty);
+    const fixed = root === 'type' || root === 'version' || root === 'tutorPolicy';
+    return fixed || (root === 'bindings' && empty);
 }
 
 function nameField(path: FieldChange['path']): string {

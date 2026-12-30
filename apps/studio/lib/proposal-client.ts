@@ -13,13 +13,20 @@ export type ProposalResult =
     | Exclude<ProposalReply, { kind: 'proposal' }>
     | { readonly kind: 'unavailable' };
 
-/** 현재 수업과 수정 요청을 서버에 보낸다. 실패도 결과로 반환하며 예외를 던지지 않는다. */
-export async function requestProposal(text: string, lesson: AuthorLesson): Promise<ProposalResult> {
+/**
+ * 요청과 현재 수업을 서버에 보낸다. 실패도 결과로 반환하며 예외를 던지지 않는다.
+ *
+ * @param lesson 고칠 수업. 새 수업을 만들 때는 undefined
+ */
+export async function requestProposal(
+    text: string,
+    lesson: AuthorLesson | undefined
+): Promise<ProposalResult> {
     try {
         const response = await fetch('/api/proposals', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ text, lesson: lesson.definition }),
+            body: JSON.stringify({ text, lesson: lesson?.definition ?? null }),
             signal: AbortSignal.timeout(TIMEOUT),
         });
         if (!response.ok) return { kind: 'unavailable' };

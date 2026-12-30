@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import { INSTRUCTIONS } from './instructions.js';
+import { writeInstructions } from './instructions.js';
 import { REASONING_EFFORT, RESPONSE_TIMEOUT, readReply, replySchema, writeInput } from './wire.js';
 
 /** 진행 이벤트까지 담은 출력의 한도(바이트) */
@@ -53,15 +53,16 @@ export interface CodexOptions {
     readonly timeout?: number;
 }
 
-/** ChatGPT로 로그인한 Codex CLI로 수정 명령을 만드는 생성기. 이 컴퓨터에서 개발할 때만 쓴다. */
+/** ChatGPT로 로그인한 Codex CLI로 수정 명령이나 새 수업을 만드는 생성기. 이 컴퓨터에서 개발할 때만 쓴다. */
 export function createCodexGeneration(options: CodexOptions): GenerationPort {
     return {
         generate: async (context) => {
             const folder = await mkdtemp(path.join(tmpdir(), 'lesson-codex-'));
             try {
-                await writeFile(path.join(folder, SCHEMA_FILE), JSON.stringify(replySchema()));
-                const prompt = `${INSTRUCTIONS}\n\n# 이번 입력\n${writeInput(context)}`;
-                return readReply(findAnswer(await run(options, folder, prompt)));
+                const schema = JSON.stringify(replySchema(context));
+                await writeFile(path.join(folder, SCHEMA_FILE), schema);
+                const prompt = `${writeInstructions(context)}\n\n# 이번 입력\n${writeInput(context)}`;
+                return readReply(findAnswer(await run(options, folder, prompt)), context);
             } finally {
                 await rm(folder, { recursive: true, force: true });
             }

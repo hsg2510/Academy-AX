@@ -1,6 +1,6 @@
 import type { GenerationContext, GenerationPort } from '@learning/authoring';
 import { z } from 'zod';
-import { INSTRUCTIONS } from './instructions.js';
+import { writeInstructions } from './instructions.js';
 import { REASONING_EFFORT, RESPONSE_TIMEOUT, readReply, replySchema, writeInput } from './wire.js';
 
 const ENDPOINT = 'https://api.openai.com/v1/responses';
@@ -8,7 +8,7 @@ const ENDPOINT = 'https://api.openai.com/v1/responses';
 const MAX_OUTPUT_TOKENS = 16_000;
 
 /** 모델이 요청을 거절했을 때 교사에게 보여 줄 말. 거절한 이유는 영어일 수 있어 전하지 않는다. */
-const REFUSED = '이 요청으로는 수업을 고칠 수 없습니다. 다른 내용으로 요청해 주세요.';
+const REFUSED = '이 요청은 처리할 수 없습니다. 다른 내용으로 요청해 주세요.';
 
 export interface OpenAiOptions {
     /** OpenAI API 키. 서버에서만 사용한다. */
@@ -22,7 +22,7 @@ export interface OpenAiOptions {
 }
 
 /**
- * OpenAI Responses API로 수정 명령을 만드는 생성기.
+ * OpenAI Responses API로 수정 명령이나 새 수업을 만드는 생성기.
  *
  * @throws Error 키에 HTTP 헤더로 보낼 수 없는 글자가 있을 때
  */
@@ -44,7 +44,7 @@ export function createOpenAiGeneration(options: OpenAiOptions): GenerationPort {
                 signal: AbortSignal.timeout(timeout),
             });
             if (!response.ok) throw await describeFailure(response);
-            return readOutput(await response.json());
+            return readOutput(await response.json(), context);
         },
     };
 }
@@ -56,14 +56,14 @@ function requestBody(model: string, context: GenerationContext): object {
         store: false,
         reasoning: { effort: REASONING_EFFORT },
         max_output_tokens: MAX_OUTPUT_TOKENS,
-        instructions: INSTRUCTIONS,
+        instructions: writeInstructions(context),
         input: writeInput(context),
         text: {
             format: {
                 type: 'json_schema',
                 name: 'lesson_edit',
                 strict: true,
-                schema: replySchema(),
+                schema: replySchema(context),
             },
         },
     };
@@ -96,7 +96,7 @@ const messageContent = z.array(
     ])
 );
 
-function readOutput(body: unknown): unknown {
+function readOutput(body: unknown, context: GenerationContext): unknown {
     const parsed = responseBody.safeParse(body);
     if (!parsed.success) throw unreadable();
     const { status, incomplete_details: incomplete, output } = parsed.data;
@@ -112,7 +112,8 @@ function readOutput(body: unknown): unknown {
     if (message.data.some(({ type }) => type === 'refusal')) {
         return { kind: 'question', text: REFUSED };
     }
-    return readReply(message.data.map((part) => ('text' in part ? part.text : '')).join(''));
+    const text = message.data.map((part) => ('text' in part ? part.text : '')).join('');
+    return readReply(text, context);
 }
 
 function unreadable(): Error {
