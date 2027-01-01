@@ -22,9 +22,16 @@ type WithoutNull<T> = { [K in keyof T]?: Exclude<T[K], null> };
 
 /** 바꾸지 않는다는 뜻의 `null`을 뺀다. */
 function omitNull<T extends object>(value: T): WithoutNull<T> {
-    return Object.fromEntries(
-        Object.entries(value).filter(([, item]) => item !== null)
-    ) as WithoutNull<T>;
+    const result: WithoutNull<T> = {};
+    for (const name in value) {
+        const item = value[name];
+        if (Object.hasOwn(value, name) && present(item)) result[name] = item;
+    }
+    return result;
+}
+
+function present<T>(item: T): item is Exclude<T, null> {
+    return item !== null;
 }
 
 const jsonText = z.string().transform((text, context): unknown => {

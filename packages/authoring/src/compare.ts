@@ -56,11 +56,13 @@ export function compareLessons(
         if (fields.length > 0) changes.push({ ...current.item, kind: 'changed', fields });
         else if (item.target !== 'lesson') unchanged.push(item);
     }
-    for (const { item, content } of next) {
-        if (find(previous, item)) continue;
-        changes.push({ ...item, kind: 'added', fields: diff(undefined, content) });
-    }
-    return { changes, unchanged };
+    return { changes: [...changes, ...addedEntries(previous, next)], unchanged };
+}
+
+function addedEntries(previous: readonly Entry[], next: readonly Entry[]): ItemChange[] {
+    return next
+        .filter(({ item }) => !find(previous, item))
+        .map(({ item, content }) => ({ ...item, kind: 'added', fields: diff(undefined, content) }));
 }
 
 /** 비교할 항목과 그 내용 */
@@ -120,6 +122,18 @@ function diff(
     if (isList(before) && isList(after) && before.length === after.length) {
         return before.flatMap((item, index) => diff(item, after[index], [...path, index]));
     }
+    const fields = diffRecord(before, after, path);
+    if (fields) return fields;
+    return [
+        { path, ...(before !== undefined && { before }), ...(after !== undefined && { after }) },
+    ];
+}
+
+function diffRecord(
+    before: JsonValue | undefined,
+    after: JsonValue | undefined,
+    path: FieldChange['path']
+): FieldChange[] | undefined {
     // 새로 생기거나 없어진 객체도 안쪽 값마다 알린다.
     const [previous, next] = [orEmpty(before, after), orEmpty(after, before)];
     if (isRecord(previous) && isRecord(next)) {
@@ -129,9 +143,7 @@ function diff(
         );
         if (keys.length > 0 || (before !== undefined && after !== undefined)) return fields;
     }
-    return [
-        { path, ...(before !== undefined && { before }), ...(after !== undefined && { after }) },
-    ];
+    return undefined;
 }
 
 type JsonRecord = Readonly<Record<string, JsonValue>>;

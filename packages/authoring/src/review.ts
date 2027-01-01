@@ -38,7 +38,7 @@ export interface ReviewContext {
 /** 문장이 문구 작성 규칙을 지켰는지 판단하는 외부 작업. 모델이나 고정 응답이 구현한다. */
 export interface ReviewPort {
     /** @returns `Review` 형식의 응답. 신뢰하지 않고 다시 검사하므로 타입은 `unknown`이다. */
-    review(context: ReviewContext): Promise<unknown>;
+    readonly review: (context: ReviewContext) => Promise<unknown>;
 }
 
 /** 규칙에 어긋난 문장 하나. 한 문장이 여러 규칙에 어긋나면 여러 개다. */
@@ -120,8 +120,12 @@ async function reviewLesson(
 
     let response: unknown;
     try {
-        const context = { lesson: lesson.definition, sentences, controls, values };
-        response = await reviewer.review(context);
+        response = await reviewer.review({
+            lesson: lesson.definition,
+            sentences,
+            controls,
+            values,
+        });
     } catch (error) {
         onError(error);
         const message = '문구를 검토하는 서비스가 응답하지 않았습니다.';
@@ -129,9 +133,16 @@ async function reviewLesson(
     }
     const reply = readReview(response, sentences);
     if (reply.ok) return { ok: true, value: listFindings(reply.value, screen) };
-    const places = reply.error.map(({ path, message }) => `${path.join('.')} ${message}`);
+    return malformed(reply.error, onError);
+}
+
+function malformed(
+    issues: readonly PropertyIssue[],
+    onError: CopyReviewOptions['onError']
+): ReturnType<typeof reject> {
+    const places = issues.map(({ path, message }) => `${path.join('.')} ${message}`);
     onError(new Error(`검토 결과의 형식이 잘못되었습니다. ${places.join(', ')}`));
-    return reject('malformedResponse', reply.error);
+    return reject('malformedResponse', issues);
 }
 
 function reject(
@@ -188,14 +199,7 @@ function listFindings({ findings, mentions }: Review, screen: LessonScreen): Cop
 /** @returns 문장이 가리키는 장치나 값이 화면에 없을 때의 문제. 있거나 알 수 없으면 빈 목록 */
 function checkMention(mention: Mention, { controls, values }: LessonScreen): Problem[] {
     const { kind, name, value } = mention;
-    if (kind === 'observed') {
-        const shown = values.filter((item) => item.name === name);
-        // y처럼 조작에 따라 달라지는 값은 목록에 없어 확인할 수 없다.
-        if (shown.length === 0 || shown.some(({ numbers }) => numbers.includes(value))) return [];
-        return [
-            { rule: 'observable', reason: `${name}가 ${String(value)}인 값은 화면에 없습니다.` },
-        ];
-    }
+    if (kind === 'observed') return checkObserved(name, value, values);
     const named = controls.filter((item) => isSameName(item.name, name));
     if (named.length === 0) {
         const reason = `화면에 ‘${name}’(이)라는 조작 장치가 없습니다.`;
@@ -205,6 +209,13 @@ function checkMention(mention: Mention, { controls, values }: LessonScreen): Pro
     const names = named.map((item) => `‘${item.name}’`).join(', ');
     const reason = `${names}에서 ${String(value)}을(를) 고를 수 없습니다.`;
     return [{ rule: 'controllable', reason }];
+}
+
+function checkObserved(name: string, value: number, values: readonly Observable[]): Problem[] {
+    const shown = values.filter((item) => item.name === name);
+    // y처럼 조작에 따라 달라지는 값은 목록에 없어 확인할 수 없다.
+    if (shown.length === 0 || shown.some(({ numbers }) => numbers.includes(value))) return [];
+    return [{ rule: 'observable', reason: `${name}가 ${String(value)}인 값은 화면에 없습니다.` }];
 }
 
 function canSelect(control: Control, value: number): boolean {

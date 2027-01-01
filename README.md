@@ -83,12 +83,19 @@ STUDIO_GENERATOR=codex pnpm verify:review 3     # 문구 검토 10개를 세 번
 
 [개발 규칙](AGENTS.md)에 따라 [기능 명세](docs/specs/README.md)를 먼저 작성한다.
 
-| 명령                | 확인할 내용                                    |
-| ------------------- | ---------------------------------------------- |
-| `pnpm check`        | TypeScript, ESLint, Prettier                   |
-| `pnpm test`         | Vitest 테스트와 ADE의 누락된 테스트 판정       |
-| `pnpm e2e`          | 전체를 빌드하고 Chromium에서 tests/e2e 실행    |
-| `pnpm ade qa check` | 명세와 테스트 제목의 ID 대조, 미해결 버그 확인 |
+| 명령                   | 확인할 내용                                              |
+| ---------------------- | -------------------------------------------------------- |
+| `pnpm check`           | TypeScript, ESLint, 제품 소스 순환 참조, Prettier        |
+| `pnpm lint:cycles`     | 타입 참조와 재수출을 포함한 제품 소스의 정적 순환 검사   |
+| `pnpm lint:duplicates` | 현재 제품 소스의 중복 검사                               |
+| `pnpm lint:report`     | 복잡도와 중복 현황을 JSON으로 출력 (필수 검사 상세 내역) |
+| `pnpm test`            | Vitest 테스트와 ADE의 누락된 테스트 판정                 |
+| `pnpm e2e`             | 전체를 빌드하고 Chromium에서 tests/e2e 실행              |
+| `pnpm ade qa check`    | 명세와 테스트 제목의 ID 대조, 미해결 버그 확인           |
+
+제품 코드는 apps와 packages/*/src의 TypeScript 파일 중 테스트와 임시 코드, 선언 파일을 뺀 범위다. `pnpm lint`는 앱 경계와 제품 소스의 순환, 순수 계층의 시계·난수·네트워크 의존, 제품의 위험한 단언과 방치한 Promise를 검사한다. 포트는 이름이 Port로 끝나는 핵심 계층 인터페이스에서 readonly 함수 속성으로 선언한다.
+
+`pnpm --silent lint:report`는 작업본을 HEAD와 비교한다. 기준을 지정하려면 `pnpm --silent lint:report HEAD~1`처럼 커밋을 넘긴다. 제품 함수의 복잡도 10, 중첩 3, 구문 12 초과와 현재 중복은 pnpm lint와 pnpm check에서 차단한다. 리포트도 현재 위반이 있으면 JSON 출력 후 실패한다. 기준 커밋은 리포트의 변화량 계산에만 사용한다. 중복은 주석과 서식을 제외한 연속 60토큰이 같은 구간이다. distinct는 서로 다른 중복 구간 수, added와 removed는 기준 대비 추가·해소된 사본 수다. 긴 복제 구간에서 서로 겹치는 여러 구간이 나올 수 있으므로 결함 수로 해석하지 않는다. locations는 현재 위치, examples는 증가한 구간의 예시다.
 
 명세가 없어도 QA 검사는 통과할 수 있다. 테스트 실행 결과를 별도로 확인한다.
 

@@ -1,3 +1,9 @@
+import type {
+    GenerationContext,
+    GenerationPort,
+    ReviewContext,
+    ReviewPort,
+} from '@learning/authoring';
 import { defineComponent } from '@learning/contract';
 import type { AuthorLesson, LearnerLesson } from '@learning/contract';
 import { createRuntime, gradeAnswer } from '@learning/runtime';
@@ -27,4 +33,16 @@ export function misuses(author: AuthorLesson, learner: LearnerLesson): void {
         // @ts-expect-error 선언하지 않은 연결은 읽을 수 없다.
         derive: (_props, read) => read('width'),
     });
+}
+
+/** CODE-QUALITY-02 일부 요청만 처리하는 구현은 전체 포트를 대신할 수 없다. */
+export function checkPorts(
+    editOnly: { generate: (input: GenerationContext & { lesson: object }) => Promise<unknown> },
+    emptyOnly: { review: (input: ReviewContext & { sentences: [] }) => Promise<unknown> }
+): [GenerationPort, ReviewPort] {
+    // @ts-expect-error 새 수업의 lesson은 null이다.
+    const generation: GenerationPort = editOnly;
+    // @ts-expect-error 문장이 있는 요청도 검토할 수 있어야 한다.
+    const review: ReviewPort = emptyOnly;
+    return [generation, review];
 }

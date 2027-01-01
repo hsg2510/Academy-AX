@@ -51,7 +51,7 @@ export interface GenerationPort {
      *
      * @returns `Generation` 형식의 응답. 신뢰하지 않고 다시 검사하므로 타입은 `unknown`이다.
      */
-    generate(context: GenerationContext): Promise<unknown>;
+    readonly generate: (context: GenerationContext) => Promise<unknown>;
 }
 
 /** 요청을 처리한 결과 */

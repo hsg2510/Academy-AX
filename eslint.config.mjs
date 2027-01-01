@@ -7,6 +7,7 @@ import eslintConfigPrettier from 'eslint-config-prettier';
 import reactHooks from 'eslint-plugin-react-hooks';
 import pluginVue from 'eslint-plugin-vue';
 import vueParser from 'vue-eslint-parser';
+import boundary from './scripts/eslint/boundary.mjs';
 import maxLinesPerClass from './scripts/eslint/max-lines-per-class.mjs';
 
 const TEST_FILE_GLOBS = [
@@ -63,24 +64,49 @@ function restrictImports(regex, message) {
     return ['error', { patterns: [{ regex, message }] }];
 }
 
+const CORE = new Set([
+    'contract/src',
+    'runtime/src',
+    'authoring/src',
+    'components-basic/src',
+    'components-math/src',
+]);
+const CORE_SYNTAX = [
+    {
+        selector:
+            'TSInterfaceDeclaration[id.name=/Port$/] > TSInterfaceBody > TSMethodSignature, TSInterfaceDeclaration[id.name=/Port$/] > TSInterfaceBody > TSPropertySignature[readonly!=true][typeAnnotation.typeAnnotation.type="TSFunctionType"]',
+        message: '포트에는 입력 범위를 검사할 수 있는 readonly 함수 속성을 사용하세요.',
+    },
+    {
+        selector:
+            'CallExpression[callee.name="Date"], NewExpression[callee.name="Date"][arguments.length=0]',
+        message: '현재 시각은 주입한 시계를 사용하세요.',
+    },
+];
+
 const packageBoundaries = Object.entries(PACKAGE_IMPORTS).map(([folder, allowed]) => {
     const isView = folder.endsWith('/react');
     // 정의에서 화면을 참조하면 엔진만 쓰는 프로젝트에도 React가 필요해진다.
     const local = isView ? String.raw`\.\.?/(?!.*\.\.)` : String.raw`\./(?!react/|.*\.\.)`;
     return {
-        files: [`packages/${folder}/**/*.{ts,tsx}`],
+        files: [`packages/${folder}/**/*.{ts,tsx,mts,cts}`],
         rules: {
             'no-restricted-imports': restrictImports(
                 `^(?!${local}|(?:${allowed.join('|')})$)`,
                 `${folder}이(가) 참조할 수 있는 모듈은 ${allowed.join(', ')}입니다.`
             ),
-            'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, STATIC_IMPORTS],
+            'no-restricted-syntax': [
+                'error',
+                ...RESTRICTED_SYNTAX,
+                STATIC_IMPORTS,
+                ...(CORE.has(folder) ? CORE_SYNTAX : []),
+            ],
         },
     };
 });
 
 const appBoundaries = {
-    files: ['apps/**/*.{ts,tsx}'],
+    files: ['apps/**/*.{ts,tsx,mts,cts}'],
     rules: {
         'no-restricted-imports': restrictImports(
             String.raw`^(?:\.\./)+(?:packages|apps)/|^@learning/(?:[^/]+/(?:src|dist)|studio|learn)(?:/|$)`,
@@ -208,6 +234,21 @@ export default defineConfig(
         },
     },
     {
+        files: ['packages/*/src/**/*.{ts,tsx,mts,cts}', 'apps/**/*.{ts,tsx,mts,cts}'],
+        ignores: [
+            ...TEST_FILE_GLOBS,
+            '**/tests/**',
+            '**/testing/**',
+            '**/temp/**',
+            '**/*.d.{ts,mts,cts}',
+        ],
+        rules: {
+            complexity: ['error', 10],
+            'max-depth': ['error', 3],
+            'max-statements': ['error', 12],
+        },
+    },
+    {
         files: TEST_FILE_GLOBS,
         rules: {
             '@typescript-eslint/no-non-null-assertion': 'off',
@@ -230,6 +271,62 @@ export default defineConfig(
         extends: [tseslint.configs.disableTypeChecked],
     },
     { files: REACT_FILES, ...reactHooks.configs.flat.recommended },
+    {
+        files: ['**/*.{ts,tsx,mts,cts}'],
+        rules: {
+            'no-debugger': 'error',
+            'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
+            'no-unreachable-loop': 'error',
+            'no-promise-executor-return': 'error',
+            'no-constant-binary-expression': 'error',
+            'no-template-curly-in-string': 'error',
+            'no-self-compare': 'error',
+            '@typescript-eslint/no-import-type-side-effects': 'error',
+            '@typescript-eslint/consistent-type-imports': 'error',
+            '@typescript-eslint/consistent-type-exports': 'error',
+        },
+    },
+    {
+        files: ['packages/*/src/**/*.{ts,tsx,mts,cts}', 'apps/**/*.{ts,tsx,mts,cts}'],
+        ignores: [...TEST_FILE_GLOBS, '**/tests/**'],
+        rules: {
+            '@typescript-eslint/no-unsafe-type-assertion': 'error',
+            '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }],
+        },
+    },
+    {
+        files: [
+            'apps/*/**/*.{ts,tsx,mts,cts}',
+            'packages/components-{basic,math}/src/**/*.{ts,tsx,mts,cts}',
+        ],
+        ignores: ['packages/*/src/react/**'],
+        plugins: { academy: { rules: { boundary } } },
+        rules: { 'academy/boundary': 'error' },
+    },
+    {
+        files: [...CORE].map((folder) => 'packages/' + folder + '/**/*.{ts,tsx,mts,cts}'),
+        ignores: ['packages/*/src/react/**'],
+        rules: {
+            'no-restricted-globals': [
+                'error',
+                { globals: ['fetch', 'process'], checkGlobalObject: true },
+            ],
+            'no-restricted-properties': [
+                'error',
+                { object: 'Math', property: 'random' },
+                { object: 'Date', property: 'now' },
+            ],
+        },
+    },
+    {
+        files: TEST_FILE_GLOBS,
+        rules: {
+            'no-restricted-properties': [
+                'error',
+                ...['test', 'describe', 'it'].map((object) => ({ object, property: 'only' })),
+            ],
+        },
+    },
     ...packageBoundaries,
     appBoundaries,
     eslintConfigPrettier

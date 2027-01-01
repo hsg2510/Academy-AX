@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
+    forbidOnly: true,
     testDir: './tests/e2e',
     use: { browserName: 'chromium' },
     // 미리 빌드한 앱을 실행한다. `pnpm e2e`가 빌드까지 처리한다.

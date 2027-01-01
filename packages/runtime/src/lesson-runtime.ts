@@ -52,15 +52,15 @@ export class LessonRuntime implements LearningRuntime {
         if (isSame(this.#variables, variables.value)) {
             return { ok: true, value: { changed: false, snapshot: this.#snapshot } };
         }
-        const observations = observe(this.#lesson, variables.value);
+        return this.#commitVariables(variables.value);
+    }
+
+    #commitVariables(variables: Variables): Result<CommandOutcome, CommandRejection> {
+        const observations = observe(this.#lesson, variables);
         if (!observations.ok) return observations;
 
-        const snapshot = createSnapshot(
-            this.#snapshot.version + 1,
-            variables.value,
-            observations.value
-        );
-        this.#variables = variables.value;
+        const snapshot = createSnapshot(this.#snapshot.version + 1, variables, observations.value);
+        this.#variables = variables;
         this.#snapshot = snapshot;
         this.#notify();
         return { ok: true, value: { changed: true, snapshot } };

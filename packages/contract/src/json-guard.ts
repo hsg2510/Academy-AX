@@ -11,30 +11,43 @@ const MAX_DEPTH = 100;
  */
 export function findUnsafeStructure(input: unknown): PropertyIssue[] {
     // 같은 깊이의 같은 객체는 한 번만 검사해 공유 참조가 많아도 검사량이 폭증하지 않는다.
-    let level = new Map<object, PropertyIssue['path']>();
-    if (isObject(input)) level.set(input, []);
+    if (!isObject(input)) return [];
+    let level = new Map<object, PropertyIssue['path']>([[input, []]]);
 
     for (let depth = 0; level.size > 0; depth += 1) {
         if (depth > MAX_DEPTH) {
-            const message = `값의 깊이는 ${String(MAX_DEPTH)}단계를 넘을 수 없습니다.`;
-            return [{ path: [], message }];
+            return [
+                { path: [], message: `값의 깊이는 ${String(MAX_DEPTH)}단계를 넘을 수 없습니다.` },
+            ];
         }
         const next = new Map<object, PropertyIssue['path']>();
         for (const [value, path] of level) {
             // Zod는 이 속성을 알리지 않고 버린다.
             if (Object.hasOwn(value, '__proto__')) {
-                const message = '허용하지 않은 속성입니다: __proto__';
-                return [{ path: [...path, '__proto__'], message }];
+                return [
+                    {
+                        path: [...path, '__proto__'],
+                        message: '허용하지 않은 속성입니다: __proto__',
+                    },
+                ];
             }
-            for (const [key, child] of Object.entries(value)) {
-                if (isObject(child)) {
-                    next.set(child, [...path, Array.isArray(value) ? Number(key) : key]);
-                }
-            }
+            collectChildren(value, path, next);
         }
         level = next;
     }
     return [];
+}
+
+function collectChildren(
+    value: object,
+    path: PropertyIssue['path'],
+    next: Map<object, PropertyIssue['path']>
+): void {
+    for (const [key, child] of Object.entries(value)) {
+        if (isObject(child)) {
+            next.set(child, [...path, Array.isArray(value) ? Number(key) : key]);
+        }
+    }
 }
 
 function isObject(value: unknown): value is object {

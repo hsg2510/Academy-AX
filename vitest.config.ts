@@ -9,6 +9,7 @@ export default defineConfig({
     resolve: { conditions },
     ssr: { resolve: { conditions } },
     test: {
+        allowOnly: false,
         include: ['**/*.test.{ts,tsx}'],
         exclude: ['.ade/**', '**/dist/**', '**/.next/**', '**/node_modules/**'],
         testTimeout: 30_000,

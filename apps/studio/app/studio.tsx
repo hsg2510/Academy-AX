@@ -126,8 +126,15 @@ function useDraftActions(
     { lesson }: DraftState,
     dispatch: (event: DraftEvent) => void
 ): DraftActions {
-    const review = async (target: AuthorLesson): Promise<void> => {
-        dispatch({ type: 'reviewed', lesson: target, result: await requestReview(target) });
+    const review = (target: AuthorLesson): void => {
+        requestReview(target).then(
+            (result) => {
+                dispatch({ type: 'reviewed', lesson: target, result });
+            },
+            () => {
+                dispatch({ type: 'reviewed', lesson: target, result: { kind: 'failed' } });
+            }
+        );
     };
     return {
         send: async (text) => {
@@ -135,12 +142,12 @@ function useDraftActions(
             const result = await requestProposal(text, lesson);
             dispatch({ type: 'replied', result });
             // 검토가 끝나기 전에도 교사가 제안을 보고 결정할 수 있게 기다리지 않는다.
-            if (result.kind === 'proposal') void review(result.lesson);
+            if (result.kind === 'proposal') review(result.lesson);
             return result.kind !== 'unavailable';
         },
         retryReview: (target) => {
             dispatch({ type: 'reviewing', lesson: target });
-            void review(target);
+            review(target);
         },
     };
 }

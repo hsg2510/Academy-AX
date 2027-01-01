@@ -32,14 +32,20 @@ export function useSubmission(
         if (grading.current) return;
         grading.current = true;
         setState({ status: 'grading' });
-        void submit(answer).then((outcome) => {
-            grading.current = false;
-            setState(
-                outcome.ok
-                    ? { status: 'graded', grade: outcome.value }
-                    : { status: 'failed', failure: outcome.error }
-            );
-        });
+        submit(answer)
+            .then((outcome) => {
+                grading.current = false;
+                setState(
+                    outcome.ok
+                        ? { status: 'graded', grade: outcome.value }
+                        : { status: 'failed', failure: outcome.error }
+                );
+            })
+            .catch((error: unknown) => {
+                grading.current = false;
+                setState({ status: 'failed', failure: { code: 'unavailable' } });
+                console.error(error);
+            });
     };
     const clear = (): void => {
         if (!grading.current) setState(IDLE);

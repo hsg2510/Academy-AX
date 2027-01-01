@@ -104,7 +104,10 @@ function useRequest({ text, onText, label, blocked, onSend }: RequestOptions): R
     };
     const submit = (event: SyntheticEvent): void => {
         event.preventDefault();
-        void send();
+        send().catch((error: unknown) => {
+            console.error(error);
+            onText((current) => (current === '' ? text.trim() : current));
+        });
     };
     return {
         // 글을 고치면 이전 글의 문제는 보여 주지 않는다.
