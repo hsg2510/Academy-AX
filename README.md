@@ -20,6 +20,23 @@ pnpm ade project onboard --check
 
 판을 올릴 때는 `pnpm ade project update --registry-version <버전>` 후 `pnpm ade project onboard --check`로 공통 스킬과 검사 구성을 확인한다. 변경 계획을 대조하고 필요한 경우에만 `pnpm ade project onboard`로 적용한다. 팀이 관리하는 품질 설정을 유지하고 코드 지도 어댑터와 샌드박스도 재검증한다. [지도 연결 코드](scripts/code-map/README.md#ai-해설과-정적-분석)는 ADE의 공개 SDK `askStructured`를 쓰므로 1.2.0보다 낮은 버전으로 되돌리면 새 AI 해설을 요청할 수 없다.
 
+### Paseo worktree 준비
+
+Paseo로 worktree를 만들면 `paseo.json`이 `bash scripts/setup-worktree.sh`를 실행한다. macOS와 Linux에서 똑같이 동작하며 직접 실행해도 된다. 의존성 설치, `build:packages`, `setup:ade`를 차례로 실행하고 하나라도 실패하면 멈춘다. 원인을 고친 뒤 같은 명령을 다시 실행한다.
+
+| 미리 준비할 것        | 찾는 순서                                                                                     |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| Node.js 24.22.1 이상  | nvm의 `.nvmrc` 버전 → PATH → nvm에서 주 버전이 같은 가장 높은 버전 → Homebrew(macOS)          |
+| pnpm 10 이상          | PATH → `PNPM_HOME` → `~/.local/share/pnpm` 또는 `~/Library/pnpm` → Homebrew(macOS) → Corepack |
+| 사내망 또는 VPN       | 고정한 ADE를 처음 받을 때 필요하다                                                            |
+| Chromium의 라이브러리 | Linux에서만 필요하다. 스크립트가 확인하지 않으므로 아래 명령으로 컴퓨터마다 한 번 설치한다    |
+
+```sh
+pnpm exec playwright install-deps chromium   # Linux. 관리자 권한을 요청할 수 있다
+```
+
+스크립트는 Node.js, pnpm, 시스템 패키지를 설치하지 않고 쉘 프로필도 바꾸지 않는다. 필요한 도구가 없으면 설치할 버전을 알려 준다.
+
 ## AI 공급자
 
 `ADE_AI_PROVIDER`에 `claude` 또는 `codex`를 지정하면 AI를 쓰는 QA와 전용 코드 지도에 함께 적용된다. ADE 1.2.0의 기본값은 Claude다. QA 명령의 `--provider` 옵션은 환경 변수보다 우선한다. 인증 오류가 나도 다른 공급자로 전환하지 않는다.

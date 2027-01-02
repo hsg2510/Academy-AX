@@ -2,7 +2,7 @@
 
 ## 명령
 
-[AGENTS.md](../AGENTS.md)와 [README](../README.md)를 따른다. 공통 스킬의 `ade`는 저장소 루트에서 `pnpm ade`로 부른다. 처음에는 `pnpm install --frozen-lockfile`과 `pnpm setup:ade`를 실행한다. 사내 npm의 고정 배포본과 의존성을 검증한다. 갱신 시 `pnpm ade project onboard --check`의 계획과 검사 범위를 검토한다. 기존 설치와 QA 이력은 로컬에 유지한다.
+[AGENTS.md](../AGENTS.md)와 [README](../README.md)를 따른다. 공통 스킬의 `ade`는 저장소 루트에서 `pnpm ade`로 부른다. 처음에는 `pnpm install --frozen-lockfile`과 `pnpm setup:ade`를 실행한다. 사내 npm의 고정 배포본과 의존성을 검증한다. 새 worktree는 `bash scripts/setup-worktree.sh`로 준비한다. 갱신 시 `pnpm ade project onboard --check`의 계획과 검사 범위를 검토한다. 기존 설치와 QA 이력은 로컬에 유지한다.
 
 ## 구조
 
