@@ -12,3 +12,4 @@
 !/browser-qa/
 !/browser-qa/index.mjs
 !/qa/checks/mixed-slope.mjs
+!/onboard.json

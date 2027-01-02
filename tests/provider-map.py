@@ -1,4 +1,4 @@
-"""Exercise the installed ADE clients with a disposable, credential-free model double."""
+"""Exercise the map with the public SDK of the pinned ADE. Its model is a credential-free double."""
 import json
 import os
 from pathlib import Path
@@ -56,22 +56,34 @@ with tempfile.TemporaryDirectory() as temp:
     (root / "node").symlink_to(shutil.which("node"))
     log = root / "calls"
     stub = root / "model.mjs"
-    stub.write_text(f"""
-import {{appendFileSync}} from 'node:fs';
-import {{ClaudeCli}} from '{(RUNTIME / "claude-cli/process.js").as_uri()}';
-import {{CodexCli}} from '{(RUNTIME / "codex-cli/process.js").as_uri()}';
-for (const [provider, Client] of [['claude',ClaudeCli], ['codex',CodexCli]]) {{
-    Client.prototype.ask = async (question, convert) => {{
-        appendFileSync(new URL('calls', import.meta.url),JSON.stringify({{provider,...question}})+'\\n');
-        if (process.env.FAIL === 'exit') throw Error('mock failure');
-        const classification = question.schema.properties[0].properties.group;
-        const answer = classification
-            ? {{title:'자료 저장',group:'core'}}
-            : {{purpose:'자료를 저장해 다시 사용합니다.',process:'입력된 자료를 확인한 후 저장 결과를 돌려줍니다.'}};
-        return convert(process.env.FAIL === 'shape' ? {{0:{{purpose:'부족'}}}} : {{0:answer}});
-    }};
-}}
-""")
+    # 실제 SDK에 이미 취소한 요청을 먼저 보내 요청 형식만 검사한다. 통과한 요청에만 대역이 답한다.
+    stub.write_text("""
+import {appendFileSync} from 'node:fs';
+import {registerHooks} from 'node:module';
+const sdk = 'SDK_URL';
+globalThis.askDouble = async (real, request) => {
+    const provider = request.provider ?? 'claude';
+    const refusal = await real({...request, signal: AbortSignal.abort()}).then(() => 'answered', error => error.message);
+    if (refusal !== provider.toUpperCase() + '_CANCELLED') throw Error(refusal);
+    appendFileSync(new URL('calls', import.meta.url), JSON.stringify(request) + '\\n');
+    if (process.env.FAIL === 'exit') throw Error('mock failure');
+    const classification = request.schema.properties[0].properties.group;
+    const answer = classification
+        ? {title:'자료 저장',group:'core'}
+        : {purpose:'자료를 저장해 다시 사용합니다.',process:'입력된 자료를 확인한 후 저장 결과를 돌려줍니다.'};
+    if (process.env.FAIL === 'shape') return {0:{purpose:'부족'}};
+    return Object.fromEntries(request.schema.required.map(key => [key, answer]));
+};
+registerHooks({
+    load(url, context, next) {
+        if (url !== sdk) return next(url, context);
+        return {format: 'module', shortCircuit: true, source: `
+            import {askStructured as real} from '${sdk}?real';
+            export const askStructured = request => askDouble(real, request);`};
+    },
+});
+""".replace("SDK_URL", (RUNTIME / "index.js").as_uri()))
+
     def calls():
         return [json.loads(line) for line in log.read_text().splitlines()]
 
@@ -80,7 +92,9 @@ for (const [provider, Client] of [['claude',ClaudeCli], ['codex',CodexCli]]) {{
             patch.object(sync, "formatted", json.dumps):
         sync.refresh(lambda: None)
         classification, explanation = calls()
-        assert classification["provider"] == explanation["provider"] == "claude"
+        for request in (classification, explanation):
+            assert request.keys() == {"input", "schema", "effort", "timeoutMs"}, "provider must be left to the SDK"
+            assert (request["effort"], request["timeoutMs"]) == ("low", 180_000)
         for request, names in ((classification, ["title", "group"]), (explanation, ["purpose", "process"])):
             schema = request["schema"]
             assert schema["required"] == ["0"] and not schema["additionalProperties"]
@@ -97,7 +111,8 @@ for (const [provider, Client] of [['claude',ClaudeCli], ['codex',CodexCli]]) {{
         assert not log.exists(), "unchanged work bypassed the cache"
         source.write_text("def save(x): return str(x)")
         os.environ["ADE_AI_PROVIDER"] = "codex"
-        explain.request({"0": {}, "1": {}})
+        answers = json.loads(explain.request({"0": {}, "1": {}}))
+        assert set(answers) == {"0", "1"}
         assert calls()[0]["provider"] == "codex"
         assert calls()[0]["schema"]["required"] == ["0", "1"]
         log.unlink()
@@ -110,6 +125,9 @@ for (const [provider, Client] of [['claude',ClaudeCli], ['codex',CodexCli]]) {{
             raise AssertionError("unknown provider accepted")
         assert not log.exists()
         os.environ["ADE_AI_PROVIDER"] = "claude"
+        # SDK가 받지 않는 스키마는 모델에 보내기 전에 거부된다.
+        assert "ADE 지도 요청 실패" in rejected(dict(input="설명", schema=dict(type="array")))
+        assert not log.exists()
         valid = dict(input="설명", schema={})
         for message in ([], dict(valid, input=""), dict(valid, input=1), dict(valid, schema=[]),
                         dict(valid, input="x" * (64 * 1024 + 1))):

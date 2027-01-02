@@ -4,7 +4,7 @@
 
 [업무 흐름도](docs/project-map.html) · 저장소에서 HTML을 브라우저로 열면 전체 구조와 업무별 처리 단계, 구현 파일, 설계와 명세를 확인할 수 있다.
 
-사내 npm의 ADE 1.1.0과 Next.js를 사용한다. [프로젝트 실행 규칙](.ade/develop.md)에 품질 검사와 전용 코드 지도 절차가 있다.
+사내 npm의 ADE 1.2.0과 Next.js를 사용한다. [프로젝트 실행 규칙](.ade/develop.md)에 품질 검사와 전용 코드 지도 절차가 있다.
 
 ## 최초 설치
 
@@ -18,11 +18,11 @@ pnpm ade project onboard --check
 
 `pnpm ade`는 `.ade/ade.mjs`로 실행한다. 첫 실행에서 사내 npm의 고정 버전을 받아 검증한다. `pnpm setup:ade`는 Chromium도 준비한다. 이전 소스 설치와 QA 보고서는 로컬에 유지한다. 다른 컴퓨터에 전달할 때는 실행기, 고정 설정과 잠금 파일, 팀 규칙 및 검사 원본만 Git에 포함한다.
 
-판을 올릴 때는 `pnpm ade project update --registry-version <버전>` 후 `pnpm ade project onboard --check`로 공통 스킬과 검사 구성을 확인한다. 변경 계획을 대조하고 필요한 경우에만 `pnpm ade project onboard`로 적용한다. 팀이 관리하는 품질 설정을 유지하고 코드 지도 어댑터와 샌드박스도 재검증한다.
+판을 올릴 때는 `pnpm ade project update --registry-version <버전>` 후 `pnpm ade project onboard --check`로 공통 스킬과 검사 구성을 확인한다. 변경 계획을 대조하고 필요한 경우에만 `pnpm ade project onboard`로 적용한다. 팀이 관리하는 품질 설정을 유지하고 코드 지도 어댑터와 샌드박스도 재검증한다. [지도 연결 코드](scripts/code-map/README.md#ai-해설과-정적-분석)는 ADE의 공개 SDK `askStructured`를 쓰므로 1.2.0보다 낮은 버전으로 되돌리면 새 AI 해설을 요청할 수 없다.
 
 ## AI 공급자
 
-`ADE_AI_PROVIDER`에 `claude` 또는 `codex`를 지정하면 AI를 쓰는 QA와 전용 코드 지도에 함께 적용된다. ADE 1.1.0의 기본값은 Claude다. QA 명령의 `--provider` 옵션은 환경 변수보다 우선한다. 인증 오류가 나도 다른 공급자로 전환하지 않는다.
+`ADE_AI_PROVIDER`에 `claude` 또는 `codex`를 지정하면 AI를 쓰는 QA와 전용 코드 지도에 함께 적용된다. ADE 1.2.0의 기본값은 Claude다. QA 명령의 `--provider` 옵션은 환경 변수보다 우선한다. 인증 오류가 나도 다른 공급자로 전환하지 않는다.
 
 AI 실행은 macOS 또는 사용자 네임스페이스와 Bubblewrap을 지원하는 Linux에서 선택한 CLI로 실행한다. Claude는 `claude setup-token`으로 발급한 `CLAUDE_CODE_OAUTH_TOKEN`을 환경 변수나 Git에서 제외한 `.env.local`에 설정한다. 일반 Claude 로그인만으로는 격리된 ADE 실행에 인증되지 않는다. Codex는 `codex login`과 파일 기반 인증을 사용한다. 토큰을 소스나 명세에 적지 않는다. `pnpm ade qa check`와 기존 해설을 사용하는 수동 지도 생성에는 AI 인증이 필요 없다.
 

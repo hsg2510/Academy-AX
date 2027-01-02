@@ -1,9 +1,9 @@
 {
     "ade": {
-        "version": "1.1.0",
-        "file": "auto-develop-everything-1.1.0.tgz",
-        "sha256": "f861504edafd218a2c31d623aa3a7232b13ea0926cea3a618f417e7c6dde18cd",
+        "version": "1.2.0",
+        "file": "auto-develop-everything-1.2.0.tgz",
+        "sha256": "1b1d0aebdd8a71527dc774f5dec55a54589a48176b32c6013c1398e57a147363",
         "registry": "https://artifactory.navercorp.com/artifactory/api/npm/npm-naver/",
-        "integrity": "sha512-MqZADr7LSomyuakEmbOqxi3ao40UQ2PCFXUSA4le1wV/NmtXdfEd45xvx6hwqU1gArFJKkrg5pZsMxRjecN9bQ=="
+        "integrity": "sha512-It9x9A/qsEj6VWTlaMsH8YGIhkcJHNc4if/iJCBrdFwTovLRW7OijkUjCsGP1Ufcc1Avn0G/y1Y4P1ZFogs5/g=="
     }
 }

@@ -1,0 +1,17 @@
+{
+    "version": 1,
+    "offlineScreens": [
+        {
+            "id": "AX-CODE",
+            "route": "/code-map.html",
+            "document": "docs/code-map.html",
+            "test": "tests/e2e/code-map.spec.ts"
+        },
+        {
+            "id": "AX-MAP",
+            "route": "/project-map.html",
+            "document": "docs/project-map.html",
+            "test": "tests/e2e/project-map.spec.ts"
+        }
+    ]
+}

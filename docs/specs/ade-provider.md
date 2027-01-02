@@ -1,6 +1,6 @@
 ---
 id: AX-PROVIDER
-title: ADE 1.1.0 공통 개발 절차와 Academy-AX 지도
+title: ADE 1.2.0 공통 개발 절차와 Academy-AX 지도
 status: ready
 roles: [member]
 code: [scripts/setup-ade.sh, scripts/code-map/ade.ts, scripts/code-map/explain.py, package.json]
@@ -10,6 +10,10 @@ code: [scripts/setup-ade.sh, scripts/code-map/ade.ts, scripts/code-map/explain.p
 
 고정한 ADE 원본으로 개발과 QA를 실행하고, Academy-AX 전용 지도에는 같은 공급자의 격리된 실행 환경을 사용한다.
 
+## 범위 밖
+
+- askStructured가 없는 배포본 지원. 1.1.0의 내부 클라이언트를 쓰던 호환 코드는 1.2.0으로 올리며 지웠다.
+
 ## 인수 조건
 
 ### AX-PROVIDER-01 원본 설치와 공급자 선택
@@ -17,7 +21,7 @@ code: [scripts/setup-ade.sh, scripts/code-map/ade.ts, scripts/code-map/explain.p
 - 검증: unit
 - 위험: 높음
 - 조작: 설치된 CLI 버전과 사내 npm 배포본의 무결성을 확인하고 지도에서 공급자를 생략하거나 claude, codex, 잘못된 값을 전달한다.
-- 기대: 사내 npm의 1.1.0을 프로젝트에 고정한다. 배포본과 의존성을 검증하고 기존 소스 설치와 실행 이력을 보존한다. 환경 변수 ADE_AI_PROVIDER가 없으면 ADE 기본값인 Claude를 쓰고 명시한 공급자의 오류는 다른 공급자로 전환하지 않는다.
+- 기대: 사내 npm의 1.2.0을 프로젝트에 고정한다. 배포본과 의존성을 검증하고 기존 소스 설치와 실행 이력을 보존한다. 환경 변수 ADE_AI_PROVIDER가 없으면 ADE 기본값인 Claude를 쓰고 명시한 공급자의 오류는 다른 공급자로 전환하지 않는다.
 
 ### AX-PROVIDER-02 공통 QA와 스킬
 
@@ -31,4 +35,39 @@ code: [scripts/setup-ade.sh, scripts/code-map/ade.ts, scripts/code-map/explain.p
 - 검증: unit
 - 위험: 높음
 - 조작: 새 기능 분류와 설명을 생성한 후 응답 오류와 잘못된 결과를 재현한다.
-- 기대: ADE 어댑터에 분류와 설명의 구조를 전달한다. 기존 캐시와 Python 호출 관계, 변경 비교, 게시 전 검증을 유지하고 실패하면 기존 지도를 보존한다.
+- 기대: ADE에 분류와 설명의 구조를 전달한다. 기존 캐시와 Python 호출 관계, 변경 비교, 게시 전 검증을 유지하고 실패하면 기존 지도를 보존한다.
+
+### AX-PROVIDER-04 지도는 ADE의 공개 SDK로 요청한다
+
+- 검증: unit
+- 위험: 높음
+- 전제: 공식 실행기로 대조한 설치본이 고정값과 일치한다.
+- 조작: 지도에서 구조화된 답을 요청한다.
+- 기대: 설치본의 루트 index.js에서 askStructured만 사용한다. 결과와 배포본에 관계없이 내부 모듈을 불러오지 않는다.
+
+| 루트 index.js의 askStructured | 기대                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| 객체로 답한다                 | 그 답을 그대로 출력한다                                                  |
+| 오류를 낸다                   | 한 번만 요청하고 실패한다. 오류 원문을 출력하지 않는다                   |
+| 객체가 아닌 값으로 답한다     | 한 번만 요청하고 실패한다                                                |
+| 함수가 아니다                 | 요청하지 않고 실패한다                                                   |
+| 없다. 공식 1.1.0도 같다       | 요청하지 않고 askStructured를 제공하는 버전을 고정하라고 안내하며 멈춘다 |
+
+### AX-PROVIDER-05 SDK에 정해진 요청만 전달한다
+
+- 검증: unit
+- 위험: 높음
+- 전제: 고정한 ADE가 askStructured를 제공한다.
+- 조작: 환경 변수 ADE_AI_PROVIDER를 바꿔 가며 지도에서 구조화된 답을 요청한다.
+- 기대: input, schema, effort: 'low', timeoutMs: 180000을 전달한다. input이 비었거나 문자열이 아니거나 UTF-8로 65536바이트를 넘으면, 또는 schema가 객체가 아니면 요청하지 않는다.
+
+| ADE_AI_PROVIDER | 기대                                                                       |
+| --------------- | -------------------------------------------------------------------------- |
+| 없음            | provider를 생략해 SDK의 기본값인 Claude를 쓴다                             |
+| claude          | provider: 'claude'를 전달한다                                              |
+| codex           | provider: 'codex'를 전달한다                                               |
+| unknown         | provider: 'unknown'을 전달한다. SDK가 거부하면 다른 공급자로 바꾸지 않는다 |
+
+## 결정되지 않은 것
+
+- ADE_AI_PROVIDER가 빈 문자열이면 지정한 값으로 보고 그대로 전달한다. ADE 1.2.0 CLI와 SDK가 빈 값을 잘못된 공급자로 거부하는 것과 맞춘 선택이다.
