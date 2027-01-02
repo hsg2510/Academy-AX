@@ -1,0 +1,9 @@
+{
+    "ade": {
+        "version": "1.1.0",
+        "file": "auto-develop-everything-1.1.0.tgz",
+        "sha256": "f861504edafd218a2c31d623aa3a7232b13ea0926cea3a618f417e7c6dde18cd",
+        "registry": "https://artifactory.navercorp.com/artifactory/api/npm/npm-naver/",
+        "integrity": "sha512-MqZADr7LSomyuakEmbOqxi3ao40UQ2PCFXUSA4le1wV/NmtXdfEd45xvx6hwqU1gArFJKkrg5pZsMxRjecN9bQ=="
+    }
+}

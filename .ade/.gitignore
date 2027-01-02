@@ -1,0 +1,14 @@
+# 허용한 파일만 Git에 남긴다. 검사는 ade project save가 한 줄씩 더한다.
+*
+!/.gitignore
+!/config.json
+!/ade.mjs
+!/ade.lock.json
+!/qa/
+!/qa/agent.json
+!/qa/checks/
+!/qa/lib/
+!/develop.md
+!/browser-qa/
+!/browser-qa/index.mjs
+!/qa/checks/mixed-slope.mjs

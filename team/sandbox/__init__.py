@@ -40,9 +40,15 @@ if (repo/"package.json").exists() and deps.exists():
     modules.mkdir()
     for dep in (deps/"node_modules").iterdir():
         (modules/dep.name).symlink_to(dep)
-    ade=repo/".ade/tools"
-    ade.mkdir(parents=True)
-    (ade/"source").symlink_to("/opt/ade")
+    # Only the image's pinned launcher is available. Keep the runtime read-only and reports temporary.
+    ade=repo/".ade"
+    ade.mkdir(exist_ok=True)
+    for filename in ("ade.mjs", "ade.lock.json", "config.json"):
+        (ade/filename).write_bytes((deps/".ade"/filename).read_bytes())
+        (ade/filename).chmod(0o444)
+    home=Path("/tmp/.ade")
+    home.mkdir(exist_ok=True)
+    (home/"runtime").symlink_to("/opt/ade/runtime")
 """
 REPORT = (
     inspect.getsource(source)

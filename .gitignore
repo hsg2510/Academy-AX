@@ -1,5 +1,5 @@
 node_modules/
-.ade/
+**/.ade/*
 dist/
 .next/
 next-env.d.ts

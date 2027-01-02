@@ -4,7 +4,7 @@
 
 ## 설치와 확인
 
-이 Mac의 Docker Desktop을 실행하고 저장소 루트에서 다음을 실행한다. 설치 시 공식 이미지와 패키지를 가져오므로 인터넷이 필요하다. 테스트에는 임시 자료와 저장소 소스만 사용하며 Slack으로 전송하지 않는다.
+이 Mac의 Docker Desktop을 실행하고 저장소 루트에서 다음을 실행한다. 설치 시 공식 이미지와 패키지를 가져오므로 Docker 빌드에서도 사내 npm과 인터넷에 연결할 수 있어야 한다. package.json과 잠금 파일, .ade의 실행기·설정·잠금 파일이 커밋된 뒤 이미지를 다시 만든다. 빌드 때 고정 버전을 설치하고 작업 중에는 읽기 전용 런타임을 사용한다. 테스트에는 임시 자료와 저장소 소스만 사용하며 Slack으로 전송하지 않는다.
 
 ```sh
 pnpm setup:ade
@@ -15,7 +15,7 @@ python3 -B -m unittest -v team.sandbox.test_sandbox team.sandbox.test_project te
 
 ADE를 준비한 뒤 `--build-only`로 이미지 ID만 확인할 수 있다. 인자 없이 설치하면 빌드한 이미지 ID를 `~/.local/share/academy-ax/sandbox.image`에 저장한다. 이때부터 새 작업이 새 이미지를 쓴다. 기존 이미지에서도 Python과 Node 기본 명령은 작동한다.
 
-빌더에 전달하는 자료는 Dockerfile, HEAD의 package.json과 pnpm-lock.yaml, 준비된 ADE의 고정 리비전에서 추출한 소스다. 두 공식 이미지에 Python 3.13, Node 24, Git, pnpm과 프로젝트 및 ADE 의존성을 준비한다. 설치 단계에서 잠금 파일을 고정하고 패키지 설치 스크립트를 차단한다. 실행 중에는 로컬 이미지 ID만 사용한다. 프로젝트의 두 패키지 파일이 이미지와 다르면 준비를 중단하므로 변경을 확정한 뒤 다시 빌드해야 한다. 격리 실패 시 호스트에서 대신 실행하지 않는다.
+빌더에 전달하는 자료는 Dockerfile, HEAD의 package.json과 pnpm-lock.yaml, 같은 커밋의 .ade/ade.mjs, .ade/config.json, .ade/ade.lock.json이다. 두 공식 이미지에 Python 3.13, Node 24, Git, pnpm과 프로젝트 및 ADE 의존성을 준비한다. 설치 단계에서 잠금 파일을 고정하고 패키지 설치 스크립트를 차단한다. 실행 중에는 로컬 이미지 ID만 사용한다. 프로젝트의 두 패키지 파일이 이미지와 다르면 준비를 중단하므로 변경을 확정한 뒤 다시 빌드해야 한다. 격리 실패 시 호스트에서 대신 실행하지 않는다.
 
 ## 사용 예
 

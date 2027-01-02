@@ -6,7 +6,7 @@
     "packageManager": "pnpm@10.33.0",
     "scripts": {
         "setup:ade": "sh scripts/setup-ade.sh",
-        "ade": "node .ade/tools/source/apps/cli/dist/index.js",
+        "ade": "node .ade/ade.mjs",
         "qa:check": "pnpm ade qa check",
         "build": "pnpm -r run build",
         "typecheck": "tsc --noEmit && pnpm -r run typecheck",

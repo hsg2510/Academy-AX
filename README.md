@@ -4,28 +4,31 @@
 
 [업무 흐름도](docs/project-map.html) · 저장소에서 HTML을 브라우저로 열면 전체 구조와 업무별 처리 단계, 구현 파일, 설계와 명세를 확인할 수 있다.
 
-[ADE 0.5.0](https://github.com/hsg2510/Auto-Develop-Everything/tree/5ba1cdf1a7a6111094401dbb98a299d9e99e9c2d)의 개발 절차와 QA 도구를 사용한다. 앱은 Next.js로 만든다.
+사내 npm의 ADE 1.1.0과 Next.js를 사용한다. [프로젝트 실행 규칙](.ade/develop.md)에 품질 검사와 전용 코드 지도 절차가 있다.
 
 ## 최초 설치
 
-Node.js 24.22.1 이상, pnpm 10.33.0과 `git clone --revision`을 지원하는 Git을 사용한다.
+Node.js 24.22.1 이상, pnpm 10.33.0, npm, Git, Python 3을 준비한다. 사내망 또는 VPN에서 저장소 루트로 이동한다.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm setup:ade
+pnpm ade project onboard --check
 ```
 
-`pnpm setup:ade`는 이전 설치를 교체할 때도 사용한다. 고정한 원본을 별도 폴더에서 빌드하고 버전을 확인한 뒤 `.ade/tools/source`에 설치한다. 이전 설치는 `.ade/tools/previous.*`에 보관한다. CLI 패치나 `ade init` 재실행은 필요 없다. Codex와 Claude Code는 같은 개발 스킬을 사용한다. 공통 자료는 해당 버전의 배포본과 맞추고 명령 실행법과 7단계만 프로젝트에 맞게 유지한다.
+`pnpm ade`는 `.ade/ade.mjs`로 실행한다. 첫 실행에서 사내 npm의 고정 버전을 받아 검증한다. `pnpm setup:ade`는 Chromium도 준비한다. 이전 소스 설치와 QA 보고서는 로컬에 유지한다. 다른 컴퓨터에 전달할 때는 실행기, 고정 설정과 잠금 파일, 팀 규칙 및 검사 원본만 Git에 포함한다.
+
+판을 올릴 때는 `pnpm ade project update --registry-version <버전>` 후 `pnpm ade project onboard --check`로 공통 스킬과 검사 구성을 확인한다. 변경 계획을 대조하고 필요한 경우에만 `pnpm ade project onboard`로 적용한다. 팀이 관리하는 품질 설정을 유지하고 코드 지도 어댑터와 샌드박스도 재검증한다.
 
 ## AI 공급자
 
-`ADE_AI_PROVIDER`에 `claude` 또는 `codex`를 지정하면 브라우저 QA와 전용 코드 지도에 함께 적용된다. ADE 0.5.0의 기본값은 Claude다. QA 명령의 `--provider` 옵션은 환경 변수보다 우선한다. 인증 오류가 나도 다른 공급자로 전환하지 않는다.
+`ADE_AI_PROVIDER`에 `claude` 또는 `codex`를 지정하면 AI를 쓰는 QA와 전용 코드 지도에 함께 적용된다. ADE 1.1.0의 기본값은 Claude다. QA 명령의 `--provider` 옵션은 환경 변수보다 우선한다. 인증 오류가 나도 다른 공급자로 전환하지 않는다.
 
-AI 실행은 macOS에서 선택한 CLI만 설치해 사용한다. Claude는 `claude setup-token`으로 발급한 `CLAUDE_CODE_OAUTH_TOKEN`을 환경 변수나 Git에서 제외한 `.env.local`에 설정한다. 일반 Claude 로그인만으로는 격리된 ADE 실행에 인증되지 않는다. Codex는 `codex login`과 파일 기반 인증을 사용한다. 토큰을 소스나 명세에 적지 않는다. `pnpm ade qa check`와 기존 해설을 사용하는 수동 지도 생성에는 AI 인증이 필요 없다.
+AI 실행은 macOS 또는 사용자 네임스페이스와 Bubblewrap을 지원하는 Linux에서 선택한 CLI로 실행한다. Claude는 `claude setup-token`으로 발급한 `CLAUDE_CODE_OAUTH_TOKEN`을 환경 변수나 Git에서 제외한 `.env.local`에 설정한다. 일반 Claude 로그인만으로는 격리된 ADE 실행에 인증되지 않는다. Codex는 `codex login`과 파일 기반 인증을 사용한다. 토큰을 소스나 명세에 적지 않는다. `pnpm ade qa check`와 기존 해설을 사용하는 수동 지도 생성에는 AI 인증이 필요 없다.
 
 ```sh
 export ADE_AI_PROVIDER=claude
-pnpm ade qa run http://127.0.0.1:3000 --ai
+pnpm ade qa check --development
 python3 -B scripts/code-map/finish.py
 ```
 
@@ -99,4 +102,4 @@ STUDIO_GENERATOR=codex pnpm verify:review 3     # 문구 검토 10개를 세 번
 
 명세가 없어도 QA 검사는 통과할 수 있다. 테스트 실행 결과를 별도로 확인한다.
 
-[브라우저 QA](.agents/skills/ade-develop/references/qa.md)는 데이터 변경과 삭제가 가능한 격리된 앱에서만 실행한다. `--ai`는 명세와 화면의 글자를 선택한 AI 공급자의 CLI로 보낸다. 전송이 허용된 경우에만 사용한다.
+[브라우저 자율 탐색](.agents/skills/ade-develop/references/browser-qa.md)은 CI에서만 격리된 Learn 앱을 대상으로 실행한다. 개발 중에는 Playwright 회귀 시험을 사용한다. `--ai`는 명세와 화면의 글자를 선택한 AI 공급자의 CLI로 보낸다. 전송이 허용된 경우에만 사용한다.

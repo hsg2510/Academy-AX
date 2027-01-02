@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -7,12 +7,15 @@ import { expect, test } from 'vitest';
 test('ADE는 테스트 제목에 인수 조건 ID가 빠지면 완료를 차단한다', () => {
     const project = mkdtempSync(path.join(tmpdir(), 'academy-qa-'));
     const check = () =>
-        spawnSync(
-            process.execPath,
-            ['.ade/tools/source/apps/cli/dist/index.js', 'qa', 'check', '--project', project],
-            { encoding: 'utf8' }
-        );
+        spawnSync(process.execPath, [path.join(project, '.ade/ade.mjs'), 'qa', 'check'], {
+            encoding: 'utf8',
+        });
     try {
+        // 실행기는 자신의 프로젝트만 검사한다. 임시 프로젝트에 같은 핀을 둔다.
+        mkdirSync(path.join(project, '.ade'));
+        for (const file of ['ade.mjs', 'config.json', 'ade.lock.json']) {
+            copyFileSync(path.join('.ade', file), path.join(project, '.ade', file));
+        }
         mkdirSync(path.join(project, 'docs/specs'), { recursive: true });
         writeFileSync(path.join(project, 'sample.ts'), 'export const value = 1;');
         writeFileSync(

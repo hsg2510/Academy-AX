@@ -4,7 +4,7 @@
 
 ## 개발 절차
 
-코드를 쓰거나 고칠 때는 [ade-develop skill](.agents/skills/ade-develop/SKILL.md)을 따른다. 명세 → 인터페이스 설계(IOD) → 테스트와 구현 → 품질 검사와 리팩토링 → QA → 버그의 회귀 테스트 → 코드 지도 갱신 순서로 진행한다.
+코드를 쓰거나 고칠 때는 [ade-develop skill](.agents/skills/ade-develop/SKILL.md)과 [프로젝트 실행 규칙](.ade/develop.md)을 따른다. 7단계는 아래의 Academy-AX 전용 생성기를 사용한다. 명세 → 인터페이스 설계(IOD) → 테스트와 구현 → 품질 검사와 리팩토링 → QA → 버그의 회귀 테스트 → 코드 지도 갱신 순서로 진행한다.
 
 - 기능 명세는 `docs/specs/`에 둔다. 동작을 바꾸면 명세를 먼저 고친다.
 - 구현 전에 스킬의 규모별 IOD 기준을 적용한다. 전체·변경 설계는 `docs/designs/`에 두고 구현 진입 조건을 확인한다.
