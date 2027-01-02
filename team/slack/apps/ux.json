@@ -6,7 +6,7 @@
     "features": {
         "bot_user": {
             "display_name": "AX UX",
-            "always_online": false
+            "always_online": true
         }
     },
     "oauth_config": {
