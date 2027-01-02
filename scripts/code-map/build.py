@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -275,6 +276,10 @@ def build(strict=False, requests=None, history=None, catalog=None, result=None):
         if strict and unresolved:
             raise ValueError("comparison unavailable")
         specs = {path: version((ROOT / path).read_text()) for path in data["headings"]} if not isolated else {}
+        if not isolated:
+            linked = {f["specInfo"][0] for f in data["features"] if f.get("specInfo")}
+            data["explanationInputs"] = version([explain.PROMPT, explain.UNIT_PROMPT, explain.DIFF_PROMPT,
+                                                 {path: specs[path] for path in linked}])
         work.extend(explain.prepare(data, explain.location(ROOT), specs))
         if requests is not None:
             requests.extend(work)
@@ -282,6 +287,10 @@ def build(strict=False, requests=None, history=None, catalog=None, result=None):
         raise ValueError("missing approved features")
     if result is not None:
         result.update(data)
+    return render(template, data)
+
+
+def render(template, data):
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     if template.count("AX_DATA") != 1:
         raise ValueError("missing data slot")
@@ -314,7 +323,27 @@ def publish(html, history=None):
     return changed
 
 
-def check(html):
+def committed_snapshot(saved, current):
+    """Only reuse generation-time annotations from an unchanged, committed page."""
+    if not any(d["title"] == "Git HEAD" and not d["items"] for d in current.get("diffs", [])):
+        return False
+    try:
+        if saved != changes.git(ROOT, "cat-file", "blob", "HEAD:docs/code-map.html"):
+            return False
+        template = (HERE / "template.html").read_text()
+        prefix = template.partition("AX_DATA")[0].replace("AX_BUILD_ID", "0" * 32)
+        recorded, _ = json.JSONDecoder().raw_decode(saved.decode(), len(prefix))
+        current["diffs"] = recorded["diffs"]
+        for feature, original in zip(current["features"], recorded["features"]):
+            for field in ("ai", "unitAI"):
+                if field in original:
+                    feature[field] = original[field]
+        return render(template, current).encode() == saved
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return False
+
+
+def check(html, current=None):
     if ROOT == Path("/work/repo"):
         revision = (HERE / "revision").read_text().strip()
         pins = json.loads((ROOT / "team/sandbox/map-pins.json").read_text())
@@ -322,7 +351,10 @@ def check(html):
             raise SystemExit("Code map does not match the reviewed snapshot")
         if version(snapshot(revision)) != revision:
             raise SystemExit("Code map inputs changed")
-    if TARGET.read_bytes() != html.encode():
+    saved = TARGET.read_bytes()
+    if saved == html.encode():
+        return
+    if ROOT == Path("/work/repo") or current is None or not committed_snapshot(saved, current):
         raise SystemExit("Run python3 scripts/code-map/build.py to refresh docs/code-map.html")
 
 
@@ -338,7 +370,8 @@ if __name__ == "__main__":
         except ValueError as error:
             raise SystemExit(str(error)) from None
     elif args.check:
-        check(build())
+        current = {}
+        check(build(result=current), current)
     else:
         history = {}
         publish(build(history=history), history)

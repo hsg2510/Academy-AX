@@ -158,9 +158,10 @@ def frame(data, revision):
 
 @functools.lru_cache(maxsize=2)
 def committed(root, commit, index):
-    data = index(tracked(root, commit), True)
+    source = tracked(root, commit)
+    data = index(source, True)
     flows.cross_module_calls(data)
-    return frame(data, commit)
+    return frame(data, explain.digest(source))
 
 
 def summarize(record, other):

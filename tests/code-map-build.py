@@ -1,12 +1,112 @@
 """Exercise one-shot map generation in a disposable checkout."""
 
 
+import hashlib
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+
+def committed_map(source, temp):
+    """AX-CODE-03 AX-CODE-17 Check the saved map across commits in a real Git repository."""
+    repo = temp / "repo"
+    shutil.copytree(source, repo)
+    template = Path("scripts/code-map/template.html").read_text()
+    (repo / "scripts/code-map/template.html").write_text(template)
+    (repo / ".gitignore").write_text(".ade/\n")
+    page = repo / "docs/code-map.html"
+    impl = repo / "team/example.py"
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env.update(HOME=str(temp), GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", *args],
+                       cwd=repo, env=env, check=True, capture_output=True)
+
+    def commit(*paths):
+        git("add", "--", *paths)
+        git("commit", "-q", "-m", "fixture")
+
+    def run(*args):
+        return subprocess.run([sys.executable, "-B", "scripts/code-map/build.py", *args],
+                              cwd=repo, env=env, capture_output=True, text=True)
+
+    def generate():
+        result = run()
+        assert result.returncode == 0, result.stderr
+        return page.read_bytes()
+
+    def check(accepted, situation):
+        before = page.read_bytes()
+        result = run("--check")
+        assert (result.returncode == 0) == accepted, situation + ": " + result.stderr
+        assert "Traceback" not in result.stderr, situation + ": " + result.stderr
+        assert page.read_bytes() == before, situation
+
+    def head_changes():
+        payload = page.read_text().split('id="data">', 1)[1].split("</script>", 1)[0]
+        diffs = [diff for diff in json.loads(payload)["diffs"] if diff["title"] == "Git HEAD"]
+        assert len(diffs) == 1
+        return {key: item["kind"] for key, item in diffs[0]["items"].items()}
+
+    git("init", "-q", "--template=")
+    commit(".")
+    saved = generate()
+    check(True, "fresh map")
+    commit("docs/code-map.html")
+    check(True, "map-only commit")
+
+    (repo / "README.md").write_text("unrelated")
+    commit("README.md")
+    check(True, "unrelated commit")
+    assert generate() == saved, "regeneration after unrelated commit"
+
+    impl.write_text(impl.read_text().replace("pass", "return 42"))
+    check(False, "changed team source")
+    saved = generate()
+    assert head_changes() == {"example.helper": "modified"}
+    check(True, "regenerated map")
+    commit("team/example.py", "docs/code-map.html")
+    assert head_changes() == {"example.helper": "modified"}
+    check(True, "source and map commit")
+    (repo / ".ade/code-map-history.json").unlink()
+    check(True, "no local comparison history")
+
+    def forge(text, old, new):
+        """Alter the embedded data and give it a matching build ID."""
+        prefix, suffix = template.split("AX_DATA")
+        payload = text[len(prefix.replace("AX_BUILD_ID", "0" * 32)):-len(suffix)]
+        edited = payload.replace(old, new)
+        assert edited != payload
+        pages = [template.replace("AX_BUILD_ID", hashlib.sha256((template + value).encode()).hexdigest()[:32])
+                 .replace("AX_DATA", value) for value in (payload, edited)]
+        assert pages[0] == text
+        return pages[1]
+
+    html = saved.decode()
+    tampered = {
+        "build ID": re.sub(r'content="ax-[0-9a-f]{32}"', 'content="ax-' + "0" * 32 + '"', html),
+        "template": html.replace("</body>", "<p>edited</p></body>"),
+        "embedded source": html.replace("return 42", "return 43"),
+        "embedded difference": html.replace('"kind":"modified"', '"kind":"removed"'),
+        "embedded source with matching build ID": forge(html, "return 42", "return 43"),
+        "embedded difference with matching build ID": forge(html, '"kind":"modified"', '"kind":"removed"'),
+    }
+    for situation, text in tampered.items():
+        assert text != html, situation
+        page.write_text(text)
+        check(False, "tampered " + situation)
+    page.write_bytes(saved)
+    check(True, "restored map")
+
+    impl.write_text(impl.read_text().replace("42", "55"))
+    commit("team/example.py")
+    check(False, "source-only commit")
 
 
 with tempfile.TemporaryDirectory() as temp:
@@ -35,6 +135,8 @@ with tempfile.TemporaryDirectory() as temp:
     impl = root / "team/example.py"
     code = "def run(): helper()\ndef helper(): pass\ndef test_run(): run()"
     impl.write_text(code)
+    with tempfile.TemporaryDirectory() as folder:
+        committed_map(root, Path(folder).resolve())
     def data():
         return json.loads(page.read_text().split("\n", 1)[1])
     page = root / "docs/code-map.html"

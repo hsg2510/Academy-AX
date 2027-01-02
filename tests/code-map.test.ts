@@ -77,7 +77,7 @@ with TemporaryDirectory() as folder:
     expect(check.status, check.stderr + check.stdout).toBe(0);
 });
 
-test('AX-CODE-07 AX-CODE-10 AX-CODE-11 AX-CODE-12 AX-CODE-14 AX-CODE-15 AX-CODE-17 AX-CODE-18 AX-CODE-20 파일 추가, 오류 복구, 동일 내용과 삭제를 처리한다', () => {
+test('AX-CODE-03 AX-CODE-07 AX-CODE-10 AX-CODE-11 AX-CODE-12 AX-CODE-14 AX-CODE-15 AX-CODE-17 AX-CODE-18 AX-CODE-20 파일 추가, 오류 복구, 동일 내용과 삭제, 커밋 뒤 지도 검사를 처리한다', () => {
     const result = spawnSync('python3', ['-B', 'tests/code-map-build.py'], { encoding: 'utf8' });
     expect(result.status, result.stderr).toBe(0);
 });
