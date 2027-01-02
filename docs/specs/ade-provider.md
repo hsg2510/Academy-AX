@@ -1,6 +1,6 @@
 ---
 id: AX-PROVIDER
-title: ADE 1.2.0 공통 개발 절차와 Academy-AX 지도
+title: ADE 1.2.1 공통 개발 절차와 Academy-AX 지도
 status: ready
 roles: [member]
 code: [scripts/setup-ade.sh, scripts/code-map/ade.ts, scripts/code-map/explain.py, package.json]
@@ -21,7 +21,7 @@ code: [scripts/setup-ade.sh, scripts/code-map/ade.ts, scripts/code-map/explain.p
 - 검증: unit
 - 위험: 높음
 - 조작: 설치된 CLI 버전과 사내 npm 배포본의 무결성을 확인하고 지도에서 공급자를 생략하거나 claude, codex, 잘못된 값을 전달한다.
-- 기대: 사내 npm의 1.2.0을 프로젝트에 고정한다. 배포본과 의존성을 검증하고 기존 소스 설치와 실행 이력을 보존한다. 환경 변수 ADE_AI_PROVIDER가 없으면 ADE 기본값인 Claude를 쓰고 명시한 공급자의 오류는 다른 공급자로 전환하지 않는다.
+- 기대: 사내 npm의 1.2.1을 프로젝트에 고정한다. 배포본과 의존성을 검증하고 기존 소스 설치와 실행 이력을 보존한다. 환경 변수 ADE_AI_PROVIDER가 없으면 ADE 기본값인 Claude를 쓰고 명시한 공급자의 오류는 다른 공급자로 전환하지 않는다.
 
 ### AX-PROVIDER-02 공통 QA와 스킬
 
@@ -70,4 +70,4 @@ code: [scripts/setup-ade.sh, scripts/code-map/ade.ts, scripts/code-map/explain.p
 
 ## 결정되지 않은 것
 
-- ADE_AI_PROVIDER가 빈 문자열이면 지정한 값으로 보고 그대로 전달한다. ADE 1.2.0 CLI와 SDK가 빈 값을 잘못된 공급자로 거부하는 것과 맞춘 선택이다.
+- ADE_AI_PROVIDER가 빈 문자열이면 지정한 값으로 보고 그대로 전달한다. ADE 1.2.1 CLI와 SDK가 빈 값을 잘못된 공급자로 거부하는 것과 맞춘 선택이다.

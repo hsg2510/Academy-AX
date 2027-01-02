@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 
 const cli = '.ade/ade.mjs';
 const read = (path: string) => readFileSync(path, 'utf8');
-const version = '1.2.0';
+const version = '1.2.1';
 
 test.skipIf(process.cwd() === '/work/repo')(
     'AX-PROVIDER-01 runs the pinned internal npm release through the project launcher',
@@ -15,9 +15,9 @@ test.skipIf(process.cwd() === '/work/repo')(
             ade: {
                 version,
                 registry: 'https://artifactory.navercorp.com/artifactory/api/npm/npm-naver/',
-                sha256: '1b1d0aebdd8a71527dc774f5dec55a54589a48176b32c6013c1398e57a147363',
+                sha256: '0a1087776d5b1f4bcafba941a78f059e4fe78c8be0ae0af018282c8e6ba4f3e3',
                 integrity:
-                    'sha512-It9x9A/qsEj6VWTlaMsH8YGIhkcJHNc4if/iJCBrdFwTovLRW7OijkUjCsGP1Ufcc1Avn0G/y1Y4P1ZFogs5/g==',
+                    'sha512-boRiBH4ZhQ5/dLY4LrQNRoNkomelLUs2aytjyogeC07FVQu3qC29kpq/s9nZXMsa+1uLKwCYgMqKfm8QsvVaGg==',
             },
         });
         expect(JSON.parse(read('.ade/ade.lock.json'))).toMatchObject({

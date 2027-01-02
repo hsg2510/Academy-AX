@@ -1,4 +1,4 @@
-# ADE 1.2.0 통합 설계
+# ADE 1.2.1 통합 설계
 
 [AX-PROVIDER](../specs/ade-provider.md) · 변경 설계
 

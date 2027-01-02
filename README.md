@@ -4,7 +4,7 @@
 
 [업무 흐름도](docs/project-map.html) · 저장소에서 HTML을 브라우저로 열면 전체 구조와 업무별 처리 단계, 구현 파일, 설계와 명세를 확인할 수 있다.
 
-사내 npm의 ADE 1.2.0과 Next.js를 사용한다. [프로젝트 실행 규칙](.ade/develop.md)에 품질 검사와 전용 코드 지도 절차가 있다.
+사내 npm의 ADE 1.2.1과 Next.js를 사용한다. [프로젝트 실행 규칙](.ade/develop.md)에 품질 검사와 전용 코드 지도 절차가 있다.
 
 ## 최초 설치
 
@@ -39,7 +39,7 @@ pnpm exec playwright install-deps chromium   # Linux. 관리자 권한을 요청
 
 ## AI 공급자
 
-`ADE_AI_PROVIDER`에 `claude` 또는 `codex`를 지정하면 AI를 쓰는 QA와 전용 코드 지도에 함께 적용된다. ADE 1.2.0의 기본값은 Claude다. QA 명령의 `--provider` 옵션은 환경 변수보다 우선한다. 인증 오류가 나도 다른 공급자로 전환하지 않는다.
+`ADE_AI_PROVIDER`에 `claude` 또는 `codex`를 지정하면 AI를 쓰는 QA와 전용 코드 지도에 함께 적용된다. ADE 1.2.1의 기본값은 Claude다. QA 명령의 `--provider` 옵션은 환경 변수보다 우선한다. 인증 오류가 나도 다른 공급자로 전환하지 않는다.
 
 AI 실행은 macOS 또는 사용자 네임스페이스와 Bubblewrap을 지원하는 Linux에서 선택한 CLI로 실행한다. Claude는 `claude setup-token`으로 발급한 `CLAUDE_CODE_OAUTH_TOKEN`을 환경 변수나 Git에서 제외한 `.env.local`에 설정한다. 일반 Claude 로그인만으로는 격리된 ADE 실행에 인증되지 않는다. Codex는 `codex login`과 파일 기반 인증을 사용한다. 토큰을 소스나 명세에 적지 않는다. `pnpm ade qa check`와 기존 해설을 사용하는 수동 지도 생성에는 AI 인증이 필요 없다.
 
